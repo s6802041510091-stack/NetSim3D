@@ -7,14 +7,12 @@
   "เลือกอุปกรณ์เครือข่ายใน NetPlan EDU ที่คอมพิวเตอร์ของคุณ (%s)": "Choose network devices in NetPlan EDU on your computer (%s)",
   "รายงานผลกับหัวหน้างาน Data Center": "Report to the Data Center Supervisor",
   "เลือกอุปกรณ์เครือข่ายสำหรับห้องคอมพิวเตอร์": "Choose network devices for the Computer Room",
-
   "ปลาย 1 %s  ·  ปลาย 2 %s": "End 1 %s  ·  End 2 %s",
   "หยิบสายจากกล่องนี้ไปใช้กับจุดเชื่อมต่อไหน? (แต่ละจุดหยิบได้ครั้งเดียว เปลี่ยนภายหลังไม่ได้)": "Which connection will you use a cable from this box for? (One pick per connection; it cannot be changed later.)",
   "กล่องสาย UTP Cat6  ·  %s Cable": "UTP Cat6 cable box  ·  %s Cable",
   "ป้ายข้างกล่อง:  ปลาย 1  %s   ·   ปลาย 2  %s": "Box label:  End 1  %s   ·   End 2  %s",
   "หยิบแล้ว (%s)": "Taken (%s)",
   "หยิบสายไปใช้จุดนี้": "Take a cable for this connection",
-
   "กด \"ปอกตอนนี้\" (หรือ Space) ตอนที่ขีดใบมีดอยู่ในช่องสีเขียว เพื่อปอกฉนวนด้านนอกออกประมาณ 2.5 ซม.": "Press \"Strip Now\" (or Space) when the blade mark is inside the green zone to strip about 2.5 cm of the outer jacket.",
   "ใส่หัว RJ45 ในช่องของคีมย้ำสาย แล้วคลิกเมาส์ซ้ายรัวๆ (หรือกด Space) บีบคีมจนเกจเต็ม": "Put the RJ45 plug into the crimper, then click the left mouse button rapidly (or press Space) until the gauge is full.",
   "เรียงสายตาม T568B ลงหวีจัดสาย ช่อง 1 → 8 (ช่อง 1 อยู่ซ้ายสุด)\nคลิกเส้นลวดบนรางด้านซ้ายเพื่อใส่ช่องถัดไป หรือลากไปวางช่องที่ต้องการ (วางทับช่องที่มีสายจะสลับกัน) คลิกเส้นในหวีเพื่อเอากลับ — กดยืนยันแล้วแก้ไม่ได้": "Arrange the wires in the comb in T568B order, slots 1 → 8 (slot 1 is on the far left).\nClick a wire on the left rail to put it in the next slot, or drag it to the slot you want (dropping on a filled slot swaps them). Click a wire in the comb to take it back — once confirmed it cannot be changed.",
@@ -29,14 +27,11 @@
   "%d ซม.": "%d cm",
   "ถ้าหยุดบีบ แรงบีบจะค่อย ๆ คลายลง": "If you stop squeezing, the pressure slowly drops",
   "บีบคีม": "Squeeze",
-
   "ภาพรวมเครื่อง": "Whole tester",
   "ตัวแม่": "Main unit",
   "ตัวลูก": "Remote unit",
   "สายจุดที่ %d": "Cable %d",
-
   "สายเส้นที่ 1 (Router → Switched Hub) — ลากหัวสายไปเสียบพอร์ตของ Router ที่ถูกต้อง (เสียบได้ครั้งเดียว)\nกด Q / E เพื่อเปลี่ยนมุมมอง": "Cable 1 (Router → Switched Hub) — drag the plug into the correct router port (one try only)\nPress Q / E to change the view",
-  "ลากหัวอีกด้านของสายเส้นที่ 1 ไปเสียบพอร์ต 1 ของ Switched Hub 24 Port ตามใบงาน\nกด Q / E เพื่อเปลี่ยนมุมมอง": "Drag the other end of cable 1 into port 1 of the 24-port switched hub, as the work order says\nPress Q / E to change the view",
   "ลากหัวด้านหนึ่งของสายเส้นที่ 2 (Switched Hub → คอมพิวเตอร์ครู) ไปเสียบพอร์ต 2\nกด Q / E เพื่อเปลี่ยนมุมมอง": "Drag one end of cable 2 (Switched Hub → Teacher PC) into port 2\nPress Q / E to change the view",
   "กำลังเดินสายเส้นที่ 2 ลงตามผนังและใต้โต๊ะครู ไปยังด้านหลังคอมพิวเตอร์ครู": "Running cable 2 down the wall and under the teacher's desk to the back of the teacher PC",
   "Switched Hub พอร์ต 1–12": "Switched hub ports 1–12",
@@ -44,9 +39,7 @@
   "ลากหัว RJ45 ไปเสียบที่พอร์ต": "Drag the RJ45 plug into port",
   "ของ Router": "of the router",
   " %d ของ Switched Hub": " %d of the switched hub",
-
   "หัวหน้างาน Data Center|งานนี้มีจุดเชื่อมต่อ **2 จุด** คือ **Router กับ Switched Hub** และ **Switched Hub กับคอมพิวเตอร์ครู** ไปหยิบสายจาก**กล่องสายในห้องเก็บอุปกรณ์**ให้เหมาะกับแต่ละจุด แล้วเข้าหัวสายตามมาตรฐาน **T568B**": "Data Center Supervisor|This job has **two connections**: **Router to Switched Hub** and **Switched Hub to Teacher PC**. Take a suitable cable for each from the **cable boxes in Equipment Storage**, then crimp the ends to the **T568B** standard.",
-  "หัวหน้างาน Data Center|เครื่องมืออยู่ใน**ลิ้นชักชุดเข้าหัวสาย**ในห้องเก็บอุปกรณ์ หยิบให้ครบ แล้วมาเข้าหัวที่**โต๊ะว่างในห้องนี้** ตรวจสายด้วย **LAN Cable Tester** ก่อนนำไปติดตั้งที่ห้องคอม": "Data Center Supervisor|The tools are in the **cable crimping kit drawer** in Equipment Storage. Take everything you need, crimp the cables at the **spare desk in this room**, and check them with the **LAN Cable Tester** before installing them in the Computer Room.",
   "หัวหน้างาน Data Center|สายอยู่ใน**กล่องสายบนโต๊ะกลางห้องเก็บอุปกรณ์** เครื่องมืออยู่ใน**ลิ้นชักชุดเข้าหัวสาย** ได้ครบแล้วมาเข้าหัวที่**โต๊ะว่าง**นะ": "Data Center Supervisor|The cables are in the **boxes on the middle table in Equipment Storage**, and the tools are in the **cable crimping kit drawer**. When you have everything, crimp them at the **spare desk**.",
   "กด E เพื่อดูกล่องสาย ": "Press E to look at the cable box ",
   "กด E เพื่อเปิดลิ้นชักชุดเข้าหัวสาย": "Press E to open the cable crimping kit drawer",
@@ -76,7 +69,6 @@
   "ด้านหลังคอมพิวเตอร์ครู": "Back of the teacher PC",
   "ช่อง LAN ระยะใกล้": "LAN port close-up",
   "ชุดเข้าหัวสาย": "Cable crimping kit",
-
   "ลากหัว RJ45 ด้านหนึ่งไปเสียบช่องตัวแม่ (MAIN) และอีกด้านเสียบช่องตัวลูก (REMOTE)\nกด Q / E เพื่อเปลี่ยนมุมมองไปดูช่องใกล้ ๆ": "Drag one RJ45 plug into the main unit (MAIN) and the other into the remote unit (REMOTE)\nPress Q / E to switch to a close-up of the ports",
   "คลิกปุ่ม POWER (สีแดง) บนตัวเครื่องเพื่อเปิดเครื่องทดสอบ": "Click the POWER button (red) to turn the tester on",
   "คลิกปุ่ม TEST (สีเหลือง) บนตัวเครื่อง แล้วสังเกตไฟของตัวแม่และตัวลูก": "Click the TEST button (yellow) and watch the lights on the main and remote units",
@@ -84,7 +76,6 @@
   "คุณ|ไฟของตัวแม่ (MAIN) กับตัวลูก (REMOTE) ขึ้นแบบนี้ สายเส้นที่ %d ควรตัดสินว่าอย่างไร?": "You|The main (MAIN) and remote (REMOTE) lights look like this. What is your verdict on cable %d?",
   "ผ่าน — ใช้งานได้ นำไปติดตั้ง": "Pass — it works, install it",
   "กด TEST แล้วไม่มีไฟขึ้น — เครื่องยังไม่ได้เปิด": "No lights after TEST — the tester is not on yet",
-
   "หัวต่อใส 8 ช่อง ถุงละ 10 หัว": "Clear 8-pin connectors, bag of 10",
   "ไขควงปากแฉก": "Phillips screwdriver",
   "ไขควงด้ามยาง ปากแฉก": "Rubber-handled Phillips screwdriver",
@@ -99,5 +90,19 @@
   "เลือกหยิบของที่ต้องใช้ไปทำงาน": "Pick what you need for the job",
   "ปิดลิ้นชัก": "Close Drawer",
   "หยิบแล้ว": "Taken",
-  "หยิบ": "Take"
+  "หยิบ": "Take",
+  "เสียบสายเส้นที่ 1 เข้า Router ในห้อง Server": "Plug cable 1 into the router in the Server Room",
+  "เดินสายเส้นที่ 1 ตามรางสายไปห้องคอม": "Run cable 1 along the cable tray to the Computer Room",
+  "กำลังเดินสายเส้นที่ 1 ขึ้นรางสายบนเพดาน จากห้อง Server ไปยัง Wall Rack ในห้องคอมพิวเตอร์": "Running cable 1 up into the ceiling cable tray, from the Server Room to the wall rack in the Computer Room",
+  "สายเส้นที่ 1 เดินมาจาก Router ในห้อง Server ตามรางสายแล้ว — ลากหัวอีกด้านไปเสียบพอร์ต 1 ของ Switched Hub 24 Port ตามใบงาน\nกด Q / E เพื่อเปลี่ยนมุมมอง": "Cable 1 has come along the cable tray from the router in the Server Room. Drag its other end into port 1 of the 24-port switched hub, as the work order says\nPress Q / E to change the view",
+  "สังเกตไฟสถานะ (Link) ของ Switched Hub พอร์ต 1 (สายจาก Router ในห้อง Server) และพอร์ต 2 (สายไปคอมพิวเตอร์ครู) ไฟเขียวติดแสดงว่ามีการเชื่อมต่อ": "Check the link lights on switched hub port 1 (the cable from the router in the Server Room) and port 2 (the cable to the teacher PC). A green light indicates a connection.",
+  "ติดตั้งสาย LAN ที่ตู้ Rack ห้อง Server": "Install LAN Cables at the Server Room Rack",
+  "เสียบสายเข้า Router แล้ว ต่อไปไปเสียบปลายอีกด้านที่ Switched Hub ใน Wall Rack ห้องคอมพิวเตอร์": "Cable 1 is in the router. Next, plug its other end into the switched hub in the Computer Room wall rack.",
+  "ภาพรวมตู้ Rack ห้อง Server": "Whole rack (Server Room)",
+  "หัวหน้างาน Data Center|แบบอุปกรณ์ของห้องคอมใหม่ผ่านแล้ว ทีมติดตั้ง**Router** ไว้ใน**ตู้ Rack ห้อง Server** และติดตั้ง **Switched Hub 24 Port** ไว้ใน **Wall Rack ห้องคอม**ให้แล้ว ขั้นต่อไปเราต้อง**เตรียมสาย LAN**สำหรับติดตั้ง": "Data Center Supervisor|The new room's device plan has passed. The team has installed the **router** in the **Server Room rack** and the **24-port switched hub** in the **Computer Room wall rack**. Next, **prepare the LAN cables**.",
+  "หัวหน้างาน Data Center|เครื่องมืออยู่ใน**ลิ้นชักชุดเข้าหัวสาย**ในห้องเก็บอุปกรณ์ หยิบให้ครบ แล้วมาเข้าหัวที่**โต๊ะว่างในห้องนี้** ตรวจสายด้วย **LAN Cable Tester** ให้ผ่านก่อนนำไปติดตั้ง": "Data Center Supervisor|The tools are in the **cable crimping kit drawer** in Equipment Storage. Take everything you need, crimp the cables at the **spare desk in this room**, and make sure they pass the **LAN Cable Tester** before installing them.",
+  "หัวหน้างาน Data Center|ตอนติดตั้ง ให้นำสายเส้นที่ 1 ไป**เสียบ Router ที่ห้อง Server ก่อน** แล้วเดินสายตามรางไปห้องคอม จากนั้นค่อย**เสียบ Switched Hub ที่ Wall Rack ห้องคอม**": "Data Center Supervisor|When you install, take cable 1 and **plug it into the router in the Server Room first**, run it along the cable tray to the Computer Room, then **plug it into the switched hub in the Computer Room wall rack**.",
+  "ตู้ Rack อยู่ที่ผนังด้านในสุดของห้อง Server (เข้าทางประตูกระจก)": "The rack is on the far wall of the Server Room (go in through the glass door)",
+  "กด E เพื่อเปิดตู้ Rack ห้อง Server และเสียบสายเข้า Router": "Press E to open the Server Room rack and plug the cable into the router",
+  "เดินสายเส้นที่ 1 ไปถึง Wall Rack ห้องคอมพิวเตอร์แล้ว — ไปเสียบปลายอีกด้านที่ Switched Hub": "Cable 1 now reaches the Computer Room wall rack. Go and plug its other end into the switched hub"
 }

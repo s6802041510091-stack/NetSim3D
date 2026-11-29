@@ -752,10 +752,12 @@ func configure_level(world: Node, level: int) -> void:
 	computers.browser_hosts = PackedStringArray(["STAFF-PC-01", "STAFF-PC-03"]) if level == 4 else PackedStringArray()
 	computers.mail_hosts = PackedStringArray(["IT-PC-01"]) if level == 6 else PackedStringArray()
 	# Installed equipment follows the story: empty in Level 1, installed but not
-	# cabled in Level 2, cabled from Level 3 on.
-	var rack := world.get_node_or_null("ComputerRoomRack")
-	if rack:
-		rack.stage = WallRack9U.Stage.EMPTY if level == 1 else (WallRack9U.Stage.INSTALLED if level == 2 else WallRack9U.Stage.CABLED)
+	# cabled in Level 2, cabled from Level 3 on. The Router is in the server
+	# room rack, the Switched Hub in the computer room's wall rack.
+	for rack_name in ["ComputerRoomRack", "ServerRoomRack"]:
+		var rack := world.get_node_or_null(rack_name)
+		if rack:
+			rack.stage = WallRack9U.Stage.EMPTY if level == 1 else (WallRack9U.Stage.INSTALLED if level == 2 else WallRack9U.Stage.CABLED)
 	var access_point := world.get_node_or_null("ComputerRoomAccessPoint")
 	if access_point:
 		access_point.installed = level >= 2

@@ -33,17 +33,21 @@ func _run() -> void:
 	map.add_child(camera)
 	camera.make_current()
 	var rack: WallRack9U = map.get_node("ComputerRoomRack")
-	var front := rack.global_position + Vector3(0, 0, 0.225)
-	print("PORTS ", rack.port_ids().size(), " wan_link=", rack.is_link_on("router_wan"))
+	var server_rack: WallRack9U = map.get_node("ServerRoomRack")
+	print("PORTS wall=", rack.port_ids().size(), " server=", server_rack.port_ids().size(), " wan_link=", server_rack.is_link_on("router_wan"))
 	for stage_name in ["installed", "cabled"]:
-		rack.stage = WallRack9U.Stage.INSTALLED if stage_name == "installed" else WallRack9U.Stage.CABLED
+		for at: WallRack9U in [rack, server_rack]:
+			at.stage = WallRack9U.Stage.INSTALLED if stage_name == "installed" else WallRack9U.Stage.CABLED
 		await process_frame
-		camera.global_position = front + Vector3(-0.15, -0.05, 0.75)
-		camera.look_at(rack.global_position + Vector3(0, 0.0, 0.1))
-		await _shot("m2_rack_%s" % stage_name)
-		camera.global_position = rack.port_position("router_lan1") + Vector3(0.02, 0.06, 0.22)
-		camera.look_at(rack.port_position("router_lan1") + Vector3(0.0, 0.05, 0.0))
-		await _shot("m2_rack_%s_close" % stage_name)
+		for at: WallRack9U in [rack, server_rack]:
+			var tag := "server" if at == server_rack else "rack"
+			var front := at.global_position + Vector3(0, 0, 0.225)
+			camera.global_position = front + Vector3(-0.15, -0.05, 0.75)
+			camera.look_at(at.global_position + Vector3(0, 0.0, 0.1))
+			await _shot("m2_%s_%s" % [tag, stage_name])
+		camera.global_position = server_rack.port_position("router_lan1") + Vector3(0.02, 0.06, 0.22)
+		camera.look_at(server_rack.port_position("router_lan1") + Vector3(0.0, 0.05, 0.0))
+		await _shot("m2_server_%s_close" % stage_name)
 	# Level 3+: the cable from switch port 2 to the teacher PC's network card.
 	var pc_port: NetworkPort = map.get_node("TeacherPcPort")
 	print("PC_PORT plugged=", pc_port.plugged, " link=", pc_port.link_on)
@@ -73,13 +77,20 @@ func _run() -> void:
 	camera.global_position = Vector3(1.2, 1.65, 3.2)
 	camera.look_at(Vector3(2.96, 3.1, 0.0))
 	await _shot("m2_access_point")
-	# The rack as the player sees it, standing in the room.
+	# The racks as the player sees them, standing in the room.
 	rack.stage = WallRack9U.Stage.INSTALLED
+	server_rack.stage = WallRack9U.Stage.INSTALLED
 	await process_frame
 	camera.fov = 70.0
 	camera.global_position = rack.global_position + Vector3(-1.2, -0.1, 2.2)
 	camera.look_at(rack.global_position)
 	await _shot("m2_rack_player_view")
+	camera.global_position = Vector3(6.7, 1.65, -37.6)
+	camera.look_at(server_rack.global_position + Vector3(0, -0.3, 0))
+	await _shot("m2_server_from_door")
+	camera.global_position = server_rack.global_position + Vector3(-0.9, -0.1, 2.0)
+	camera.look_at(server_rack.global_position)
+	await _shot("m2_server_player_view")
 	# The cable box window and the drawer window.
 	var mission: Mission02Controller = map.get_node("Mission02")
 	mission.box_panel.open(Mission02State.STRAIGHT, {1: Mission02State.STRAIGHT})
@@ -210,21 +221,20 @@ func _run() -> void:
 	await _shot("m2_tester_cable2_pin3")
 	await create_timer(0.28 * 3).timeout
 	await _shot("m2_tester_cable2_pin6")
-	# Installing at the rack (cable 2 discarded -> spare).
+	# Installing (cable 2 discarded -> spare): the Router in the server room first.
 	await mission.leave_desk()
 	mission.state.tester_verdicts = {1: true, 2: false}
 	mission.state.spare_cables = [2]
-	player.global_position = Vector3(8.2, 0.05, -8.3)
+	player.global_position = Vector3(5.6, 0.05, -42.9)
 	mission._enter(Mission02Controller.Stage.INSTALL)
-	await mission.open_rack(player)
+	await mission.open_server_rack(player)
 	player.camera.make_current()
 	await _shot("m2_install_router_choice")
 	var install := mission.install_panel
 	var hold := PlugBoard.SLIDE_TIME + PlugBoard.PLUGGED_HOLD + 0.3
-	for i in [0, 2]:
-		install.board.go_to_view(i)
-		await create_timer(PlugBoard.VIEW_TIME + 0.1).timeout
-		await _shot("m2_rack_view_%d" % i)
+	install.board.go_to_view(InstallPanel.DRAG_VIEW)
+	await create_timer(PlugBoard.VIEW_TIME + 0.1).timeout
+	await _shot("m2_server_view_router")
 	# Dragging cable 1 towards LAN 1: the port glows.
 	var drag_press := InputEventMouseButton.new()
 	drag_press.button_index = MOUSE_BUTTON_LEFT
@@ -232,14 +242,21 @@ func _run() -> void:
 	drag_press.position = install.board.plug_screen_point("head")
 	install.board._unhandled_input(drag_press)
 	var drag_move := InputEventMouseMotion.new()
-	drag_move.position = player.camera.unproject_position(mission.rack.port_position("router_lan1")) + Vector2(10, 25)
+	drag_move.position = player.camera.unproject_position(mission.server_rack.port_position("router_lan1")) + Vector2(10, 25)
 	install.board._unhandled_input(drag_move)
 	await _shot("m2_rack_dragging")
 	var drag_release := InputEventMouseButton.new()
 	drag_release.button_index = MOUSE_BUTTON_LEFT
 	drag_release.position = drag_move.position
 	install.board._unhandled_input(drag_release)
-	await create_timer(hold).timeout
+	await create_timer(hold + InstallPanel.ROUTE_DELAY + 0.2).timeout
+	await _shot("m2_server_router_done")
+	await create_timer(0.8 + Mission02Controller.DESK_ZOOM_TIME + 0.4).timeout
+	# Then the other end at the computer room's wall rack.
+	player.global_position = Vector3(8.2, 0.05, -8.3)
+	await mission.open_rack(player)
+	await _shot("m2_rack_open")
+	install.board.go_to_view(InstallPanel.DRAG_VIEW)
 	await create_timer(PlugBoard.VIEW_TIME + 0.1).timeout
 	await _shot("m2_rack_switch_step")
 	install.plug_head("switch_01")

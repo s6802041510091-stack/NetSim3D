@@ -661,9 +661,12 @@ func _test_web_safety() -> void:
 			_check(19, not text.contains(api), "%s uses %s (not available in the Web export)" % [path, api])
 		if path.ends_with(".gd") and path.contains("validate_"):
 			continue
+		# "ห้อง Server" is only where the Router and the ONU are (point 1), not
+		# server content.
+		var scoped := text.replace("ห้อง Server", "")
 		for word in FORBIDDEN_WORDS:
 			var re := RegEx.create_from_string("(?<![A-Za-z])" + word + "(?![A-Za-z])")
-			_check(11, re.search(text) == null, "%s mentions out-of-scope content '%s'" % [path, word])
+			_check(11, re.search(scoped) == null, "%s mentions out-of-scope content '%s'" % [path, word])
 		for short in ["\"Hub\"", "\"Switch\"", "\"Access Point\""]:
 			_check(11, not text.contains(short), "%s uses a shortened device name %s" % [path, short])
 

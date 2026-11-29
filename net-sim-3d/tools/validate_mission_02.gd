@@ -79,6 +79,11 @@ func _run() -> void:
 	var map := await _load_level(1)
 	var rack: WallRack9U = map.get_node("ComputerRoomRack")
 	_check(rack.stage == WallRack9U.Stage.EMPTY and rack.port_ids().is_empty(), "Level 1: empty rack")
+	var server_rack: WallRack9U = map.get_node("ServerRoomRack")
+	_check(server_rack.contents == WallRack9U.Contents.ROUTER and server_rack.stage == WallRack9U.Stage.EMPTY and server_rack.port_ids().is_empty()
+		and server_rack.find_child("OnuBody", true, false) != null, "Level 1: server room rack holds only the ISP's ONU")
+	var server_zone := AABB(Vector3(-3.2, -1, -44.5), Vector3(12.8, 5, 13.9))
+	_check(server_zone.has_point(server_rack.global_position) and server_rack.global_position.z < -37.1, "server room rack is in the server room (past the glass partition)")
 	_check(not (map.get_node("ComputerRoomAccessPoint") as CeilingAccessPoint).visible, "Level 1: no access point yet")
 	_check(map.get_node_or_null("Mission02Props") == null and map.get_node_or_null("Mission02") == null, "Level 1: no Mission 2 props")
 	_check_teacher_seated(map, "Level 1")
@@ -88,7 +93,9 @@ func _run() -> void:
 	map = await _load_level(3)
 	rack = map.get_node("ComputerRoomRack")
 	var pc_port: NetworkPort = map.get_node("TeacherPcPort")
-	_check(rack.stage == WallRack9U.Stage.CABLED and rack.is_link_on("router_lan1") and rack.is_link_on("switch_01") and rack.is_link_on("switch_02"), "Level 3: rack cabled, links up")
+	server_rack = map.get_node("ServerRoomRack")
+	_check(rack.stage == WallRack9U.Stage.CABLED and rack.is_link_on("switch_01") and rack.is_link_on("switch_02") and rack.has_uplink("switch_01"), "Level 3: wall rack cabled, links up")
+	_check(server_rack.stage == WallRack9U.Stage.CABLED and server_rack.is_link_on("router_lan1") and server_rack.has_uplink("router_lan1") and server_rack.is_internet_connected(), "Level 3: server room Router LAN 1 cabled to the ceiling, Internet in WAN")
 	_check(pc_port.plugged and pc_port.link_on, "Level 3: teacher PC cabled")
 	_check(map.get_node_or_null("Mission02Props") == null, "Level 3: no Mission 2 props")
 	var teacher3: Node3D = map.get_node("TeacherMale")
@@ -102,9 +109,15 @@ func _run() -> void:
 	map = await _load_level(2)
 	rack = map.get_node("ComputerRoomRack")
 	pc_port = map.get_node("TeacherPcPort")
-	_check(rack.stage == WallRack9U.Stage.INSTALLED and rack.port_ids().size() == 29, "Level 2: Router (WAN + 4 LAN) and 24-port switch installed")
-	_check(rack.is_plugged("router_wan") and rack.is_link_on("router_wan"), "Level 2: Internet line in WAN, link up")
-	for id in ["router_lan1", "switch_01", "switch_24"]:
+	server_rack = map.get_node("ServerRoomRack")
+	_check(rack.stage == WallRack9U.Stage.INSTALLED and rack.port_ids().size() == 24 and not rack.has_port("router_wan"), "Level 2: only the 24-port switch in the computer room's wall rack (no Router)")
+	_check(server_rack.stage == WallRack9U.Stage.INSTALLED and server_rack.port_ids().size() == 5 and server_rack.has_port("router_lan4"), "Level 2: Router (WAN + 4 LAN) in the server room rack")
+	_check(server_rack.find_child("RouterAntenna", true, false) == null, "Level 2: the Router has no Wi-Fi antennas")
+	_check(server_rack.is_plugged("router_wan") and server_rack.is_link_on("router_wan") and server_rack.is_internet_connected(), "Level 2: Internet line (ONU) in WAN, link up")
+	_check(not rack.is_internet_connected(), "the wall rack has no Internet line")
+	for id in ["router_lan1"]:
+		_check(not server_rack.is_plugged(id) and not server_rack.is_link_on(id), "Level 2: %s free and dark" % id)
+	for id in ["switch_01", "switch_24"]:
 		_check(not rack.is_plugged(id) and not rack.is_link_on(id), "Level 2: %s free and dark" % id)
 	_check(not pc_port.plugged and not pc_port.link_on, "Level 2: teacher PC not cabled")
 	_check((map.get_node("ComputerRoomAccessPoint") as CeilingAccessPoint).visible, "Level 2: access point on the ceiling")
@@ -513,44 +526,60 @@ func _drag(target: Node, from: Vector2, to: Vector2) -> void:
 	target._unhandled_input(release)
 
 
-## Installing: LAN 1, both switch ports, the teacher PC, then the LEDs.
+## Installing: cable 1 into Router LAN 1 in the server room first, then at the
+## computer room's wall rack both switch ports, the teacher PC, then the LEDs.
 ## Cable 1 is the player's good cable, cable 2 the spare (both work).
 func _test_install(mission: Mission02Controller, player: CharacterBody3D) -> void:
 	var rack := mission.rack
+	var server_rack := mission.server_rack
 	var pc := mission.pc_port
 	var panel := mission.install_panel
-	_check(mission.install_step == "rack" and mission.rack_spot.get_prompt_text() != "" and mission.marker.is_active(), "install: go to the rack")
+	_check(mission.install_step == "server" and mission.server_spot.get_prompt_text() != "" and mission.rack_spot.get_prompt_text() == "" and mission.marker.is_active(), "install: go to the server room rack first")
 	await mission.open_rack(player)
-	_check(mission.at_desk and panel.visible and panel.current_step() == "router", "the rack opens on the Router step")
-	_check(not rack.find_child("DoorGlass", true, false).visible, "rack door open")
+	_check(not mission.at_desk and not panel.visible, "the computer room's wall rack does not open before the Router is plugged")
+	await mission.open_server_rack(player)
+	_check(mission.at_desk and panel.visible and panel.mode == "server" and panel.current_step() == "router", "the server room rack opens on the Router step")
+	_check(not server_rack.find_child("DoorGlass", true, false).visible and rack.find_child("DoorGlass", true, false).visible, "server room rack door open (wall rack still closed)")
 	var board := panel.board
 	var cam: Camera3D = player.camera
-	_check(board.active and board.views.size() == 3 and panel.find_child("Port_router_lan1", true, false) == null and panel._head != null, "rack: a head to drag, 3 views, no port buttons")
+	_check(board.active and board.views.size() == 2 and panel.find_child("Port_router_lan1", true, false) == null and panel._head != null and panel._head.get_parent().get_parent() == server_rack, "server rack: a head to drag, 2 views, no port buttons")
 	_check(board.view_index == InstallPanel.OVERVIEW_VIEW and not board.can_drag() and board._bar_label.text.contains("ภาพรวม"), "the rack opens on the whole-rack view (look only): " + board._bar_label.text)
-	_key(board, KEY_Q)
-	await create_timer(PlugBoard.VIEW_TIME + 0.1).timeout
-	_check(board.view_index == 0 and board._bar_label.text.contains("Switched Hub") and not board.can_drag(), "Q: switch close-up, but the Router head cannot be dragged there")
-	_key(board, KEY_E)
 	_check(Array(panel.allowed_ports()) == ["router_wan", "router_lan1", "router_lan2", "router_lan3", "router_lan4"], "cable 1 may go into any Router port (the decision)")
 	_key(board, KEY_E)
 	await create_timer(PlugBoard.VIEW_TIME + 0.1).timeout
-	_check(board._bar_label.text.contains("Router"), "E: the Router close up: " + board._bar_label.text)
-	_check(_on_left_part(cam, board.plug_screen_point("head")) and _on_left_part(cam, cam.unproject_position(rack.port_position("router_wan"))) and _on_left_part(cam, cam.unproject_position(rack.port_position("router_lan4"))), "Router close up shows the head and WAN..LAN 4")
-	# A switch port is not on the list for this head: it goes back.
+	_check(board.view_index == InstallPanel.DRAG_VIEW and board._bar_label.text.contains("Router") and board.can_drag(), "E: the Router close up: " + board._bar_label.text)
+	_check(_on_left_part(cam, board.plug_screen_point("head")) and _on_left_part(cam, cam.unproject_position(server_rack.port_position("router_wan"))) and _on_left_part(cam, cam.unproject_position(server_rack.port_position("router_lan4"))), "Router close up shows the head and WAN..LAN 4")
+	# Off every allowed port (the ONU's socket): the head goes back.
 	var home := panel._head.global_position
-	_drag(board, board.plug_screen_point("head"), cam.unproject_position(rack.port_position("switch_05")))
+	_drag(board, board.plug_screen_point("head"), cam.unproject_position(server_rack.global_transform * WallRack9U.ONU_PORT))
 	await create_timer(0.35).timeout
-	_check(panel.current_step() == "router" and panel._head.global_position.distance_to(home) < 0.002, "dropped on a port the step does not allow: the head goes back")
-	_drag(board, board.plug_screen_point("head"), cam.unproject_position(rack.port_position("router_lan1")))
+	_check(panel.current_step() == "router" and panel._head.global_position.distance_to(home) < 0.002, "dropped off the Router ports: the head goes back")
+	_drag(board, board.plug_screen_point("head"), cam.unproject_position(server_rack.port_position("router_lan1")))
 	_check(board.connected.get("router_lan1", "") == "head", "head dragged into Router LAN 1 (seen close up)")
 	await create_timer(PlugBoard.SLIDE_TIME + PlugBoard.PLUGGED_HOLD + 0.2).timeout
-	_check(mission.state.router_port == "router_lan1" and rack.is_plugged("router_lan1") and rack.is_internet_connected(), "cable 1 in LAN 1, Internet still in WAN")
+	_check(mission.state.router_port == "router_lan1" and server_rack.is_plugged("router_lan1") and server_rack.is_internet_connected(), "cable 1 in LAN 1, Internet still in WAN")
+	await create_timer(InstallPanel.ROUTE_DELAY + 0.2).timeout
+	_check(server_rack.has_uplink("router_lan1") and not server_rack.is_link_on("router_lan1"), "cable 1 runs up to the ceiling, dark until its other end is in")
+	await create_timer(0.8 + Mission02Controller.DESK_ZOOM_TIME + 0.3).timeout
+	_check(mission.install_step == "rack" and not mission.at_desk and mission.rack_spot.get_prompt_text() != "" and server_rack.find_child("DoorGlass", true, false).visible, "Router done -> go to the computer room's wall rack")
+	await mission.open_server_rack(player)
+	_check(not mission.at_desk, "the server room rack does not open again")
+	await mission.open_rack(player)
+	_check(mission.at_desk and panel.visible and panel.mode == "rack" and panel.current_step() == "switch1", "the wall rack opens on switch port 1")
+	_check(not rack.find_child("DoorGlass", true, false).visible, "wall rack door open")
+	_check(board.active and board.views.size() == 2 and board.view_index == InstallPanel.OVERVIEW_VIEW and not board.can_drag(), "wall rack: 2 views, opens on the whole rack (look only)")
+	_key(board, KEY_Q)
 	await create_timer(PlugBoard.VIEW_TIME + 0.1).timeout
-	_check(panel.current_step() == "switch1" and board.active and board.view_index == 0 and board.can_drag(), "next head: the camera moves to the switch close-up")
+	_check(board.view_index == InstallPanel.DRAG_VIEW and board._bar_label.text.contains("Switched Hub") and board.can_drag(), "Q: the switch close up: " + board._bar_label.text)
+	_check(panel._head.position.y > WallRack9U.SWITCH_Y, "cable 1's other end comes down from the ceiling (head above the switch)")
 	_check(_on_left_part(cam, board.plug_screen_point("head")) and _on_left_part(cam, cam.unproject_position(rack.port_position("switch_01"))), "switch close up shows the head and port 1")
+	home = panel._head.global_position
+	_drag(board, board.plug_screen_point("head"), cam.unproject_position(rack.port_position("switch_05")))
+	await create_timer(0.35).timeout
+	_check(panel.current_step() == "switch1" and panel._head.global_position.distance_to(home) < 0.002, "dropped on a port the step does not allow: the head goes back")
 	_drag(board, board.plug_screen_point("head"), cam.unproject_position(rack.port_position("switch_01")))
 	await create_timer(PlugBoard.SLIDE_TIME + PlugBoard.PLUGGED_HOLD + 0.2).timeout
-	_check(rack.is_plugged("switch_01") and rack.is_link_on("switch_01") and rack.is_link_on("router_lan1"), "switch port 1 plugged, links up (good cable)")
+	_check(rack.is_plugged("switch_01") and rack.has_uplink("switch_01") and rack.is_link_on("switch_01") and server_rack.is_link_on("router_lan1"), "switch port 1 plugged, links up at both ends (good cable)")
 	_check(Array(panel.allowed_ports()) == ["switch_02"], "cable 2: switch port 2 only")
 	_drag(board, board.plug_screen_point("head"), cam.unproject_position(rack.port_position("switch_02")))
 	await create_timer(PlugBoard.SLIDE_TIME + PlugBoard.PLUGGED_HOLD + 0.2).timeout
@@ -589,6 +618,7 @@ func _test_install(mission: Mission02Controller, player: CharacterBody3D) -> voi
 	_check(not mission.state.job_works() and mission.state.port_points() == 6.0, "job does not work (cable 2 was the player's bad one), Router port right")
 	# Choosing WAN would pull out the Internet line.
 	var other := WallRack9U.new()
+	other.contents = WallRack9U.Contents.ROUTER
 	other.stage = WallRack9U.Stage.INSTALLED
 	root.add_child(other)
 	await process_frame

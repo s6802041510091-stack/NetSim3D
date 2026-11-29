@@ -3,7 +3,8 @@ extends Control
 
 ## Top-down plan of the computer room, drawn in code and scaled to fit.
 ## Everything here is fixed: room, teacher desk, 10 student desks (20 PCs),
-## the teacher PC, Wall Rack 9U, the external network and the LAN cable routes.
+## the teacher PC, Wall Rack 9U, the server room next door (the ISP's ONU and
+## point 1, the Router) and the LAN cable routes.
 ## Only the install-point markers (EquipmentPoint children) can be clicked.
 
 ## Plan units; all positions below use this space.
@@ -19,7 +20,9 @@ const FADE := 0.45
 const ROOM := Rect2(20, 40, 840, 640)
 const WHITEBOARD := Rect2(200, 42, 330, 16)
 const RACK := Rect2(690, 44, 80, 48)
-const EXTERNAL := Rect2(915, 110, 82, 80)
+## The server room, outside the computer room: the ISP's ONU and point 1.
+const EXTERNAL := Rect2(872, 40, 124, 240)
+const ONU := Rect2(894, 90, 80, 48)
 const TEACHER_DESK := Rect2(712, 262, 136, 40)
 const DOOR_Y := Vector2(110, 175)
 const ROW_Y := [295.0, 370.0, 445.0, 520.0, 595.0]
@@ -33,8 +36,8 @@ const AISLE_X := 385.0
 
 ## Fixed LAN cable routes (polylines in plan units). View only.
 const LAN_ROUTES := [
-	# Internet (ISP ONU) -> point 1 (wall) -> Wall Rack 9U
-	[Vector2(915, 150), Vector2(800, 150), Vector2(800, 68), Vector2(770, 68)],
+	# ONU -> point 1 (server room) -> through the wall -> Wall Rack 9U
+	[Vector2(934, 138), Vector2(934, 205), Vector2(800, 205), Vector2(800, 68), Vector2(770, 68)],
 	# Wall Rack -> cable trunk along the front wall -> left wall
 	[Vector2(690, 80), Vector2(60, 80), Vector2(60, 595)],
 	# Trunk -> right column of desks (and the teacher desk)
@@ -144,13 +147,15 @@ func _draw_room() -> void:
 	_text("ห้องคอม · ครู 1 เครื่อง · นักเรียน 20 เครื่อง", Vector2(ROOM.get_center().x, ROOM.end.y - 14), 16, _faded(NetPlanTheme.INK_SOFT).darkened(0.15))
 
 
+## The server room: the Router (point 1) is installed here, after the ISP's
+## ONU, not in the computer room's wall rack.
 func _draw_external() -> void:
-	draw_style_box(NetPlanTheme.box(Color(0.90, 0.95, 1.0), NetPlanTheme.LAN, int(14 * _scale)), _r(EXTERNAL))
-	var english: bool = get_node("/root/L10n").locale == "en"
+	draw_style_box(NetPlanTheme.box(Color(0.93, 0.95, 0.98), Color(0.30, 0.35, 0.44), int(10 * _scale)), _r(EXTERNAL))
+	_text("ห้อง Server", Vector2(EXTERNAL.get_center().x, EXTERNAL.position.y + 26), 15, NetPlanTheme.INK, HORIZONTAL_ALIGNMENT_CENTER, true)
 	# The ISP's internet line arrives at the ONU box; point 1 connects to it.
-	_text("Internet" if english else "อินเทอร์เน็ต", EXTERNAL.get_center() + Vector2(0, -12), 15, NetPlanTheme.INK, HORIZONTAL_ALIGNMENT_CENTER, true)
-	_text("ISP", EXTERNAL.get_center() + Vector2(0, 8), 15, NetPlanTheme.INK, HORIZONTAL_ALIGNMENT_CENTER, true)
-	_text("(ONU)", EXTERNAL.get_center() + Vector2(0, 28), 13, NetPlanTheme.INK_SOFT)
+	draw_style_box(NetPlanTheme.box(Color(0.90, 0.95, 1.0), NetPlanTheme.LAN, int(8 * _scale)), _r(ONU))
+	_text("ONU", ONU.get_center() + Vector2(0, -2), 15, NetPlanTheme.INK, HORIZONTAL_ALIGNMENT_CENTER, true)
+	_text("(ISP)", ONU.get_center() + Vector2(0, 17), 13, NetPlanTheme.INK_SOFT)
 
 
 func _draw_rack_and_teacher() -> void:
