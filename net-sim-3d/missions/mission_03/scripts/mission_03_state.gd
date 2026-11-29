@@ -67,7 +67,8 @@ func ready_to_attach(host: String) -> bool:
 	return bool(act.get("ipconfig", false)) and bool(act.get("ping", false)) and not records.has(host)
 
 
-## Attaches the row once. Values are compared without spaces.
+## Attaches the row once. Values are compared without spaces and without the
+## "(Preferred)" status that ipconfig /all writes after an address.
 func attach(host: String, ip: String, mask: String, gateway: String, ping: String, status: String) -> bool:
 	if not host in TARGETS or records.has(host) or not ping in [REPLY, TIMEOUT] or not status in [NORMAL, ABNORMAL]:
 		return false
@@ -76,7 +77,7 @@ func attach(host: String, ip: String, mask: String, gateway: String, ping: Strin
 
 
 static func _clean(text: String) -> String:
-	return text.strip_edges().replace(" ", "")
+	return text.strip_edges().replace(" ", "").replacen("(preferred)", "")
 
 
 func all_attached() -> bool:

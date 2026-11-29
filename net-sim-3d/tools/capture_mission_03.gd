@@ -89,6 +89,12 @@ func _run() -> void:
 	await _use_pc(manager, teacher_pc, player)
 	desktop._open_cmd()
 	desktop._on_cmd_submitted("ipconfig")
+	await _shot("m3_05a_ipconfig")
+	desktop._on_cmd_submitted("cls")
+	desktop._on_cmd_submitted("ipconfig /all")
+	await _shot("m3_05b_ipconfig_all")
+	desktop._on_cmd_submitted("cls")
+	desktop._on_cmd_submitted("ipconfig")
 	desktop._on_cmd_submitted("ping 192.168.1.1")
 	await create_timer(2.4).timeout
 	mission.checklist.fill("192.168.1.5", "255.255.255.0", "192.168.1.1", Mission03State.REPLY, Mission03State.NORMAL)

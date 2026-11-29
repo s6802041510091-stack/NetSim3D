@@ -18,6 +18,8 @@ var subnet_mask := "255.255.255.0"
 var gateway := "192.168.1.1"
 var dns_server := "8.8.8.8"
 var mac_address := "00-1A-2B-00-00-01"
+## Network card shown by ipconfig /all.
+var nic_description := "Realtek PCIe GbE Family Controller"
 ## Missions can unplug a computer's LAN cable by setting this to false.
 var network_connected := true
 ## Mission 3: the cable is in (link up, ipconfig normal) but a bad crimp lets
@@ -55,6 +57,51 @@ void fragment() {
 var _screen_on_material: StandardMaterial3D
 var _screen_alert_material: Material
 var _warning_picture: SecurityWarningScreen
+
+## ipconfig shows two kinds of numbers, as on a real Windows PC:
+##   fixed     IPv4 / Subnet Mask / Default Gateway / DNS (set by the network
+##             design and checked by the missions), the IPv6 prefix the ISP
+##             gives the school (the same on every computer, below), the
+##             Router's IPv6 link-local address and the MAC address
+##   generated the part of each IPv6 address the computer makes up for itself
+##             (interface ID, temporary address), the interface number after
+##             "%" and the DHCPv6 IAID / DUID (ipv6_info(), random per
+##             computer, the same for the whole session)
+## The prefix is from the documentation range (RFC 3849), so it never points
+## at a real network.
+const IPV6_PREFIX := "2001:db8:5a1:10"
+const IPV6_GATEWAY := "fe80::1"
+var _ipv6 := {}
+
+
+## The generated numbers of this computer (see IPV6_PREFIX): "global",
+## "temporary", "link_local" addresses, "index" (the number after %),
+## "iaid" and "duid".
+func ipv6_info() -> Dictionary:
+	if _ipv6.is_empty():
+		var rng := RandomNumberGenerator.new()
+		rng.randomize()
+		var duid_time := PackedStringArray()
+		for i in 4:
+			duid_time.append("%02X" % rng.randi_range(0, 255))
+		_ipv6 = {
+			"global": IPV6_PREFIX + ":" + _interface_id(rng),
+			"temporary": IPV6_PREFIX + ":" + _interface_id(rng),
+			"link_local": "fe80::" + _interface_id(rng),
+			"index": rng.randi_range(3, 24),
+			"iaid": rng.randi_range(100000000, 999999999),
+			"duid": "00-01-00-01-%s-%s" % ["-".join(duid_time), mac_address],
+		}
+	return _ipv6
+
+
+## Four random groups of an IPv6 interface ID, written like Windows does
+## (lower case, no leading zeros).
+static func _interface_id(rng: RandomNumberGenerator) -> String:
+	var groups := PackedStringArray()
+	for i in 4:
+		groups.append("%x" % rng.randi_range(0x1000 if i == 0 else 0, 0xffff))
+	return ":".join(groups)
 
 
 func setup(p_manager: Node, p_screen: MeshInstance3D) -> void:

@@ -42,7 +42,8 @@ func _test_rules() -> void:
 		s.note_ping(host, "192.168.1.1")
 	_check(s.ready_to_attach("TEACHER-PC") and s.pinged_gateway("PC-R5-R2"), "ipconfig + ping -> attachable, gateway ping noted")
 	s.attach("TEACHER-PC", " 192.168.1.5 ", "255.255.255.0", "192.168.1.1", "reply", "normal")
-	s.attach("PC-R1-L1", "192.168.1.11", "255.255.255.0", "192.168.1.1", "reply", "normal")
+	# Copied from ipconfig /all with its "(Preferred)" status: still the right value.
+	s.attach("PC-R1-L1", "192.168.1.11(Preferred)", "255.255.255.0", "192.168.1.1", "reply", "normal")
 	s.attach("PC-R5-R2", "192.168.1.30", "255.255.255.0", "192.168.1.1", "timeout", "abnormal")
 	_check(not s.attach("PC-R5-R2", "x", "x", "x", "reply", "normal"), "a row is attached once")
 	var full := s.mission_score(60.0, 480.0, 1200.0)
@@ -224,6 +225,10 @@ func _run() -> void:
 	desktop.run_command("ipconfig")
 	out = desktop._cmd_output.get_parsed_text()
 	_check(out.contains("192.168.1.30") and not out.contains("Media disconnected"), "back PC: ipconfig looks normal")
+	_check(out.contains("IPv6 Address. . . . . . . . . . . : " + ComputerStation.IPV6_PREFIX + ":") and out.contains("Link-local IPv6 Address"), "back PC: the detailed Windows rows (IPv6, link-local)")
+	desktop.run_command("ipconfig /all")
+	out = desktop._cmd_output.get_parsed_text()
+	_check(out.contains("192.168.1.30(Preferred)") and out.contains("DNS Servers") and not out.contains(mission.OFF_TASK_MESSAGE + "\n\nC:"), "back PC: ipconfig /all allowed, full details")
 	desktop.run_command("ping 192.168.1.1")
 	await create_timer(2.3).timeout
 	out = desktop._cmd_output.get_parsed_text()
