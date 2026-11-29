@@ -7,7 +7,9 @@ extends Node
 ##      boxes (the cable-type decision, once) and the crimping kit from the
 ##      drawer; the spare desk checks the tool case before the player sits
 ##   4. crimp 4 ends at the desk (CrimpPanel), test both cables (TesterPanel)
-##   5. install at the wall rack and the teacher PC, check the port LEDs
+##   5. install: cable 1 into the Router in the server room rack first, then
+##      its other end and cable 2 at the computer room's wall rack (Switched
+##      Hub), cable 2 into the teacher PC; check the port LEDs
 ##   6. report to the supervisor -> score (Mission02State) -> summary
 ## Rules (ภารกิจ/ด่าน_02/README.md): every step once, no retries.
 
@@ -25,9 +27,10 @@ const SUPERVISOR := "หัวหน้างาน Data Center"
 
 ## "**...**" marks the important words, shown in gold by DialogueBox.
 const BRIEFING := [
-	"หัวหน้างาน Data Center|แบบอุปกรณ์ของห้องคอมใหม่ผ่านแล้ว ทีมติดตั้ง**Router** กับ **Switched Hub 24 Port** ไว้ใน Wall Rack ให้แล้ว ขั้นต่อไปเราต้อง**เตรียมสาย LAN**สำหรับติดตั้ง",
+	"หัวหน้างาน Data Center|แบบอุปกรณ์ของห้องคอมใหม่ผ่านแล้ว ทีมติดตั้ง**Router** ไว้ใน**ตู้ Rack ห้อง Server** และติดตั้ง **Switched Hub 24 Port** ไว้ใน **Wall Rack ห้องคอม**ให้แล้ว ขั้นต่อไปเราต้อง**เตรียมสาย LAN**สำหรับติดตั้ง",
 	"หัวหน้างาน Data Center|งานนี้มีจุดเชื่อมต่อ **2 จุด** คือ **Router กับ Switched Hub** และ **Switched Hub กับคอมพิวเตอร์ครู** ไปหยิบสายจาก**กล่องสายในห้องเก็บอุปกรณ์**ให้เหมาะกับแต่ละจุด แล้วเข้าหัวสายตามมาตรฐาน **T568B**",
-	"หัวหน้างาน Data Center|เครื่องมืออยู่ใน**ลิ้นชักชุดเข้าหัวสาย**ในห้องเก็บอุปกรณ์ หยิบให้ครบ แล้วมาเข้าหัวที่**โต๊ะว่างในห้องนี้** ตรวจสายด้วย **LAN Cable Tester** ก่อนนำไปติดตั้งที่ห้องคอม",
+	"หัวหน้างาน Data Center|เครื่องมืออยู่ใน**ลิ้นชักชุดเข้าหัวสาย**ในห้องเก็บอุปกรณ์ หยิบให้ครบ แล้วมาเข้าหัวที่**โต๊ะว่างในห้องนี้** ตรวจสายด้วย **LAN Cable Tester** ให้ผ่านก่อนนำไปติดตั้ง",
+	"หัวหน้างาน Data Center|ตอนติดตั้ง ให้นำสายเส้นที่ 1 ไป**เสียบ Router ที่ห้อง Server ก่อน** แล้วเดินสายตามรางไปห้องคอม จากนั้นค่อย**เสียบ Switched Hub ที่ Wall Rack ห้องคอม**",
 	"หัวหน้างาน Data Center|สายกับหัว RJ45 มีจำกัด งานนี้**ทำได้ครั้งเดียว** ค่อย ๆ ทำให้ถูกตั้งแต่แรกนะ",
 	"คุณ|รับทราบครับ ผมจะเลือกสาย เข้าหัว ตรวจสอบ และนำสายไปเชื่อมต่อให้ถูกต้อง",
 ]
@@ -72,9 +75,12 @@ var props: Mission02Props
 var crimp_panel: CrimpPanel
 var tester_panel: TesterPanel
 var install_panel: InstallPanel
+## The computer room's wall rack (Switched Hub) and the server room rack (Router).
 var rack: WallRack9U
+var server_rack: WallRack9U
 var pc_port: NetworkPort
 var rack_spot: InteractSpot
+var server_spot: InteractSpot
 var pc_spot: InteractSpot
 ## Plugging cable 2 into the teacher PC by hand.
 var pc_board: PlugBoard
@@ -82,8 +88,9 @@ var _pc_temp: Node3D
 var _pc_head: Node3D
 ## Height of the teacher's desk top behind the PC (m).
 const PC_DESK_Y := 0.766
-## Where the install stage is: "rack" (plug at the rack), "pc" (plug the
-## teacher PC), "leds" (look at the switch LEDs).
+## Where the install stage is: "server" (cable 1 into the Router in the
+## server room), "rack" (plug at the computer room's wall rack), "pc" (plug
+## the teacher PC), "leds" (look at the switch LEDs).
 var install_step := ""
 ## True while the player sits at the crimping desk.
 var at_desk := false
@@ -138,12 +145,14 @@ func _ready() -> void:
 	add_child(install_panel)
 	install_panel.leave_requested.connect(leave_desk)
 	install_panel.step_done.connect(_on_install_step)
+	install_panel.server_done.connect(_on_server_done)
 	install_panel.rack_done.connect(_on_rack_done)
 	install_panel.leds_checked.connect(_on_leds_checked)
 	rack = world.get_node_or_null("ComputerRoomRack") as WallRack9U
+	server_rack = world.get_node_or_null("ServerRoomRack") as WallRack9U
 	pc_port = world.get_node_or_null("TeacherPcPort") as NetworkPort
-	if rack:
-		install_panel.setup(rack)
+	if rack and server_rack:
+		install_panel.setup(rack, server_rack)
 	pc_board = PlugBoard.new()
 	pc_board.name = "PcPlugBoard"
 	pc_board.glow_size = Vector3(0.016, 0.013, 0.008)
@@ -157,6 +166,13 @@ func _ready() -> void:
 	if rack:
 		rack_spot.global_position = rack.global_position + rack.global_basis.z * 0.25
 	rack_spot.used.connect(open_rack)
+	server_spot = InteractSpot.new()
+	server_spot.name = "ServerRackSpot"
+	server_spot.size = Vector3(0.7, 0.6, 0.4)
+	add_child(server_spot)
+	if server_rack:
+		server_spot.global_position = server_rack.global_position + server_rack.global_basis.z * 0.25
+	server_spot.used.connect(open_server_rack)
 	pc_spot = InteractSpot.new()
 	pc_spot.name = "PcSpot"
 	pc_spot.size = Vector3(0.3, 0.4, 0.3)
@@ -227,13 +243,14 @@ func _enter(next: Stage) -> void:
 			_set_prompt("กด E เพื่อคุยกับหัวหน้างาน")
 			if props:
 				props.crimp_station.set_prompt("")
-				# The two cables go to the computer room.
+				# The two cables leave the desk: the server room first.
 				props.crimp_station.layout.set_cables_visible(false)
-			_set_install_step("rack")
+			_set_install_step("server")
 		Stage.REPORT:
 			_show_steps()
 			_set_prompt("กด E เพื่อรายงานผลกับหัวหน้างาน")
 			rack_spot.set_prompt("")
+			server_spot.set_prompt("")
 			pc_spot.set_prompt("")
 			_point_at_supervisor()
 		Stage.DONE:
@@ -401,22 +418,31 @@ func restore_snapshot(d: Dictionary) -> void:
 		_enter(s as Stage)
 	_timing = target >= Stage.GATHER
 	if target == Stage.INSTALL:
-		var step := String(d.get("install_step", "rack"))
-		if step in ["pc", "leds"]:
-			_replay_rack(step == "leds")
-		_set_install_step(step if step in ["rack", "pc", "leds"] else "rack")
+		var step := String(d.get("install_step", "server"))
+		if not step in ["server", "rack", "pc", "leds"] or state.router_port == "":
+			# Nothing plugged yet (also a save from before the server room step).
+			step = "server"
+		_replay_install(step)
+		_set_install_step(step)
 	elif target == Stage.REPORT:
-		_replay_rack(true)
+		_replay_install("report")
 
 
-## The rack (and the teacher PC) as they were after the install steps.
-func _replay_rack(pc_done: bool) -> void:
-	if rack == null or state.router_port == "":
+## The racks (and the teacher PC) as they were when install step `step` began
+## ("report": everything done).
+func _replay_install(step: String) -> void:
+	if rack == null or server_rack == null or state.router_port == "" or step == "server":
 		return
 	_on_install_step("router", state.router_port)
+	_on_install_step("uplink", "")
+	install_panel.router_port = state.router_port
+	install_panel.step_index = InstallPanel.SERVER_STEPS.size()
+	if step == "rack":
+		return
 	_on_install_step("switch1", "")
 	_on_install_step("switch2", "")
-	if not pc_done or pc_port == null:
+	install_panel.step_index = InstallPanel.STEPS.size()
+	if step == "pc" or pc_port == null:
 		_on_install_step("route", "")
 		return
 	rack.drop_to_pc("switch_02", pc_port, true)
@@ -483,6 +509,7 @@ const STEP_HINTS := [
 	"ลิ้นชัก \"ชุดเข้าหัวสาย\" อยู่ในห้องเก็บอุปกรณ์",
 	"สายเส้นละ 2 ปลาย มาตรฐาน T568B ทั้งสองปลาย",
 	"ที่โต๊ะว่าง: เสียบสาย เปิดเครื่อง กด TEST แล้วตัดสินผล",
+	"ตู้ Rack อยู่ที่ผนังด้านในสุดของห้อง Server (เข้าทางประตูกระจก)",
 	"Wall Rack อยู่หลังโต๊ะครูในห้องคอมพิวเตอร์",
 	"เสียบเข้าการ์ดเครือข่ายด้านหลังคอมพิวเตอร์ครู",
 	"กลับไปที่ Wall Rack แล้วดูไฟสถานะพอร์ตของ Switched Hub",
@@ -497,6 +524,7 @@ func _show_steps() -> void:
 		"หยิบเครื่องมือเข้าหัวสายจากลิ้นชัก \"ชุดเข้าหัวสาย\"",
 		"เข้าหัวสาย LAN ที่โต๊ะว่างในห้อง IT Support (เสร็จ %d/4 ปลาย)" % crimp_panel.end_index,
 		"ตรวจสายทั้ง 2 เส้นด้วย LAN Cable Tester (ตรวจแล้ว %d/2)" % (mini(tester_panel.cable - 1, 2) if stage >= Stage.TEST else 0),
+		"เสียบสายเส้นที่ 1 เข้า Router ในห้อง Server",
 		"ติดตั้งสายที่ Wall Rack ในห้องคอมพิวเตอร์",
 		"เสียบสายเส้นที่ 2 เข้าคอมพิวเตอร์ครู",
 		"ตรวจไฟสถานะพอร์ตที่ Wall Rack",
@@ -509,6 +537,7 @@ func _show_steps() -> void:
 		drawer_seen or stage > Stage.GATHER,
 		stage > Stage.CRIMP,
 		stage > Stage.TEST,
+		stage > Stage.INSTALL or (installing and install_step in ["rack", "pc", "leds"]),
 		stage > Stage.INSTALL or (installing and install_step in ["pc", "leds"]),
 		stage > Stage.INSTALL or (installing and install_step == "leds"),
 		stage > Stage.INSTALL,
@@ -573,8 +602,9 @@ func leave_desk() -> void:
 	crimp_panel.close()
 	tester_panel.close()
 	install_panel.close()
-	if rack:
-		rack.set_door_open(false)
+	for cabinet: WallRack9U in [rack, server_rack]:
+		if cabinet:
+			cabinet.set_door_open(false)
 	if props:
 		props.crimp_station.bench.visible = false
 	if props and props.crimp_station.tester:
@@ -609,8 +639,14 @@ func _on_cable_judged(_cable: int, _passes: bool) -> void:
 func _set_install_step(step: String) -> void:
 	install_step = step
 	rack_spot.set_prompt("")
+	server_spot.set_prompt("")
 	pc_spot.set_prompt("")
 	match step:
+		"server":
+			_show_steps()
+			server_spot.set_prompt("กด E เพื่อเปิดตู้ Rack ห้อง Server และเสียบสายเข้า Router")
+			if server_rack:
+				marker.point_at_position(server_rack.global_position, 0.45)
 		"rack":
 			_show_steps()
 			rack_spot.set_prompt("กด E เพื่อเปิดตู้ Wall Rack และติดตั้งสาย")
@@ -628,9 +664,23 @@ func _set_install_step(step: String) -> void:
 				marker.point_at_position(rack.global_position, 0.45)
 
 
-## Opens the rack: plugging the cables (rack step) or looking at the LEDs.
+## Opens the computer room's wall rack: plugging the cables (rack step) or
+## looking at the LEDs.
 func open_rack(player: Node) -> void:
-	if stage != Stage.INSTALL or not install_step in ["rack", "leds"] or at_desk or _desk_busy or rack == null:
+	if stage != Stage.INSTALL or not install_step in ["rack", "leds"]:
+		return
+	await _open_cabinet(player, rack, install_step)
+
+
+## Opens the server room rack: cable 1 into the Router.
+func open_server_rack(player: Node) -> void:
+	if stage != Stage.INSTALL or install_step != "server":
+		return
+	await _open_cabinet(player, server_rack, "server")
+
+
+func _open_cabinet(player: Node, cabinet: WallRack9U, mode: String) -> void:
+	if at_desk or _desk_busy or cabinet == null:
 		return
 	_desk_busy = true
 	_player = player
@@ -639,11 +689,11 @@ func open_rack(player: Node) -> void:
 		player.set_controls_locked(true)
 	hud.set_auto_collapsed(true)
 	marker.clear()
-	rack.set_door_open(true)
-	Sound.play("door_open", rack)
+	cabinet.set_door_open(true)
+	Sound.play("door_open", cabinet)
 	if player.has_method("move_camera_to"):
-		await player.move_camera_to(rack.view_transform(), DESK_ZOOM_TIME)
-	install_panel.open(install_step)
+		await player.move_camera_to(cabinet.view_transform(), DESK_ZOOM_TIME)
+	install_panel.open(mode)
 	_desk_busy = false
 
 
@@ -654,17 +704,28 @@ func _on_install_step(step: String, value: String) -> void:
 				state.router_port = value
 			if value == "router_wan":
 				# The Internet line comes out of WAN to make room.
-				rack.disconnect_internet()
-			rack.plug(value)
+				server_rack.disconnect_internet()
+			server_rack.plug(value)
+		"uplink":
+			# Up into the cable tray and along the ceiling to the computer room.
+			server_rack.uplink(state.router_port)
 		"switch1":
-			rack.patch(state.router_port, "switch_01")
+			rack.uplink("switch_01")
 			var works := state.installed_cable_works(1)
-			rack.set_link(state.router_port, works)
+			server_rack.set_link(state.router_port, works)
 			rack.set_link("switch_01", works)
 		"switch2":
 			rack.plug("switch_02")
 		"route":
 			rack.drop_to_pc("switch_02", pc_port, false)
+
+
+## Cable 1 is in the Router and on its way: go to the computer room.
+func _on_server_done() -> void:
+	await get_tree().create_timer(0.8).timeout
+	await leave_desk()
+	hud.show_toast("เดินสายเส้นที่ 1 ไปถึง Wall Rack ห้องคอมพิวเตอร์แล้ว — ไปเสียบปลายอีกด้านที่ Switched Hub", 4.0)
+	_set_install_step("rack")
 
 
 func _on_rack_done() -> void:

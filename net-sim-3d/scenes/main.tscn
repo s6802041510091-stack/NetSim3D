@@ -119,6 +119,11 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.2, 1.75, -9.525)
 script = ExtResource("13_wall_rack")
 teacher_port = NodePath("../TeacherPcPort")
 
+[node name="ServerRoomRack" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.6, 1.75, -43.95)
+script = ExtResource("13_wall_rack")
+contents = 1
+
 [node name="DeskPhone" parent="." unique_id=1245524682 instance=ExtResource("8")]
 transform = Transform3D(-3.6199901e-06, 0, -1, 0, 1, 0, 1, 0, -3.6199901e-06, -13.75, 0.758, -43.25)
 

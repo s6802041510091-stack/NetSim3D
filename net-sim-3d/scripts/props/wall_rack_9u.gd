@@ -1,21 +1,28 @@
 class_name WallRack9U
 extends StaticBody3D
 
-## The 9U wall rack behind the teacher's desk in the computer room
-## (600 W x 500 H x 450 D mm, mounted 1.5 m above the floor), built from simple
-## boxes so it costs almost nothing on the Web.
+## A 9U wall rack (600 W x 500 H x 450 D mm, mounted 1.5 m above the floor),
+## built from simple boxes so it costs almost nothing on the Web. Two of them,
+## as in a real school (`contents`):
+##   SWITCH  behind the teacher's desk in the computer room: Switched Hub 24 Port
+##   ROUTER  on the back wall of the server room: the ISP's ONU and the Router
+## Cable 1 runs from a Router LAN port up into the cable tray and along the
+## ceiling to switch port 1 (uplink()).
 ## What is inside follows the story (GameFlow.configure_level sets `stage`):
-##   EMPTY     Level 1 — nothing installed yet (the player only plans the devices)
-##   INSTALLED Level 2 — Router + Switched Hub 24 Port, only the Internet line
+##   EMPTY     Level 1 — nothing installed yet (the player only plans the
+##             devices); the ISP's ONU is already in the server room
+##   INSTALLED Level 2 — Router / Switched Hub installed, only the ONU's line
 ##             in the Router's WAN port; the player plugs the rest (Mission 2)
 ##   CABLED    Level 3-6 — Router LAN 1 -> switch port 1, switch port 2 -> the
 ##             teacher's PC, links up
-## Ports are named "router_wan", "router_lan1".."router_lan4", "switch_01"..
-## "switch_24". port_position() / set_link() / plug() let a mission use them.
+## Ports are named "router_wan", "router_lan1".."router_lan4" (ROUTER) and
+## "switch_01".."switch_24" (SWITCH). port_position() / set_link() / plug()
+## let a mission use them.
 ## Port openings and LEDs are two MultiMeshes, so the whole rack stays a handful
 ## of draw calls.
 
 enum Stage { EMPTY, INSTALLED, CABLED }
+enum Contents { SWITCH, ROUTER }
 
 const SIZE := Vector3(0.60, 0.50, 0.45)
 const SHEET := 0.012
@@ -29,16 +36,25 @@ const SWITCH_PORT_PITCH := 0.0145
 const SWITCH_PORTS_CENTER_X := 0.03
 const ROUTER_Y := -0.0425
 const ROUTER_FRONT_Z := 0.12
+## The ISP's ONU on the shelf above the Router (server room rack).
+const ONU_Y := 0.11
+const ONU_PORT := Vector3(-0.15, ONU_Y - 0.004, ROUTER_FRONT_Z)
 
 const LED_ON := Color(0.25, 1.0, 0.35)
 const LED_OFF := Color(0.08, 0.1, 0.09)
 const LED_POWER := Color(0.3, 0.75, 1.0)
 const CABLE_INTERNET := Color(0.82, 0.83, 0.85)
 const CABLE_PATCH := Color(0.16, 0.42, 0.85)
+const CABLE_FIBER := Color(0.95, 0.78, 0.12)
 
 @export var stage: Stage = Stage.EMPTY:
 	set(value):
 		stage = value
+		if is_inside_tree():
+			_build()
+@export var contents: Contents = Contents.SWITCH:
+	set(value):
+		contents = value
 		if is_inside_tree():
 			_build()
 ## The teacher PC's network card: cabled to switch port 2 in the CABLED stage.
@@ -189,19 +205,45 @@ func _build() -> void:
 	for x in [-half.x + 0.012, half.x - 0.012]:
 		_box(Vector3(0.024, SIZE.y, 0.012), Vector3(x, 0, half.z - 0.006), steel, "DoorFrame")
 	_box(Vector3(0.015, 0.09, 0.02), Vector3(half.x - 0.05, 0, half.z + 0.01), rail, "Handle")
+	if contents == Contents.ROUTER:
+		# The ISP's ONU is there from the start (Level 1 plans what goes after it).
+		_build_onu()
 	if stage == Stage.EMPTY:
 		return
-	_build_switch()
-	_build_router()
+	if contents == Contents.ROUTER:
+		_build_router()
+	else:
+		_build_switch()
 	_build_port_meshes()
-	# The Internet line comes down from the ceiling into the Router's WAN port.
-	plug("router_wan", CABLE_INTERNET)
-	var wan: Vector3 = _ports["router_wan"]
-	_cable([wan + Vector3(0, 0, 0.026), wan + Vector3(0, 0, 0.045), Vector3(-0.262, wan.y, 0.19),
-		Vector3(-0.262, 0.2, 0.12), Vector3(-0.262, 0.26, 0.0), Vector3(-0.262, 1.5, -0.05)], CABLE_INTERNET, "InternetLine")
-	set_link("router_wan", true)
+	if contents == Contents.ROUTER:
+		# The ONU's LAN port feeds the Router's WAN port (the Internet line).
+		plug("router_wan", CABLE_INTERNET)
+		_cable(_internet_line_points(), CABLE_INTERNET, "InternetLine")
+		set_link("router_wan", true)
 	if stage == Stage.CABLED:
 		_build_installed_cables()
+
+
+## The ISP's fibre comes down from the ceiling into the ONU on the top shelf.
+func _build_onu() -> void:
+	var shelf := _material(Color(0.16, 0.17, 0.2), 0.4, 0.55)
+	var body := _material(Color(0.92, 0.93, 0.94), 0.05, 0.5)
+	_box(Vector3(0.465, 0.004, 0.3), Vector3(0, ONU_Y - 0.0175, 0.0), shelf, "OnuShelf")
+	_box(Vector3(0.17, 0.03, 0.13), Vector3(-0.13, ONU_Y, ROUTER_FRONT_Z - 0.065), body, "OnuBody")
+	var label := _label("ONU (ISP)", Vector3(-0.09, ONU_Y + 0.006, ROUTER_FRONT_Z + 0.001), 0.00018)
+	label.modulate = Color(0.2, 0.22, 0.26)
+	_box(PORT_SIZE, ONU_PORT + Vector3(0, 0, 0.0005), _material(Color(0.02, 0.02, 0.025), 0.0, 0.9), "OnuLanPort")
+	_box(Vector3(0.004, 0.004, 0.002), Vector3(-0.19, ONU_Y + 0.006, ROUTER_FRONT_Z + 0.001), _led_material(LED_ON), "OnuPonLed")
+	var fiber_in := Vector3(-0.2, ONU_Y + 0.004, ROUTER_FRONT_Z)
+	_cable([fiber_in + Vector3(0, 0, 0.012), fiber_in + Vector3(0, 0, 0.03), Vector3(-0.262, ONU_Y + 0.02, 0.15),
+		Vector3(-0.262, 0.24, 0.1), Vector3(-0.262, 1.5, -0.05)], CABLE_FIBER, "IspFiber")
+
+
+## The Internet line: from the ONU's LAN port down into the Router's WAN port.
+func _internet_line_points() -> Array:
+	var wan: Vector3 = _ports["router_wan"]
+	return [wan + Vector3(0, 0, 0.026), wan + Vector3(0, 0.004, 0.045), Vector3(-0.115, (wan.y + ONU_PORT.y) * 0.5, 0.18),
+		ONU_PORT + Vector3(0, -0.004, 0.045), ONU_PORT + Vector3(0, 0, 0.026)]
 
 
 func _build_switch() -> void:
@@ -225,19 +267,9 @@ func _build_router() -> void:
 	var shelf := _material(Color(0.16, 0.17, 0.2), 0.4, 0.55)
 	var body := _material(Color(0.12, 0.12, 0.14), 0.2, 0.45)
 	_box(Vector3(0.465, 0.004, 0.3), Vector3(0, ROUTER_Y - 0.0195, 0.0), shelf, "RouterShelf")
+	# No antennas: the room's Router has no Wi-Fi (Level 1, point 1).
 	_box(Vector3(0.24, 0.035, 0.16), Vector3(0, ROUTER_Y, ROUTER_FRONT_Z - 0.08), body, "RouterBody")
-	for side in [-1.0, 1.0]:
-		var antenna := MeshInstance3D.new()
-		antenna.name = "RouterAntenna"
-		var cylinder := CylinderMesh.new()
-		cylinder.top_radius = 0.004
-		cylinder.bottom_radius = 0.005
-		cylinder.height = 0.12
-		antenna.mesh = cylinder
-		antenna.material_override = body
-		antenna.position = Vector3(side * 0.1, ROUTER_Y + 0.0175 + 0.06, ROUTER_FRONT_Z - 0.15)
-		_visual.add_child(antenna)
-	_label("Router", Vector3(0.075, ROUTER_Y + 0.008, ROUTER_FRONT_Z + 0.001), 0.0002)
+	_label("Router",Vector3(0.075, ROUTER_Y + 0.008, ROUTER_FRONT_Z + 0.001), 0.0002)
 	_ports["router_wan"] = Vector3(-0.08, ROUTER_Y - 0.003, ROUTER_FRONT_Z)
 	_label("WAN", Vector3(-0.08, ROUTER_Y + 0.0115, ROUTER_FRONT_Z + 0.001), 0.0001)
 	_label("LAN", Vector3(-0.0165, ROUTER_Y + 0.0115, ROUTER_FRONT_Z + 0.001), 0.0001)
@@ -290,27 +322,46 @@ func _build_port_meshes() -> void:
 	_visual.add_child(led_node)
 
 
-## Level 3-6: Router LAN 1 -> switch port 1, switch port 2 -> down the wall to the teacher's PC.
+## Level 3-6: Router LAN 1 up to the ceiling (server room); in the computer
+## room switch port 1 from the ceiling, switch port 2 down the wall to the
+## teacher's PC.
 func _build_installed_cables() -> void:
-	patch("router_lan1", "switch_01")
+	if contents == Contents.ROUTER:
+		uplink("router_lan1")
+		set_link("router_lan1", true)
+		return
+	uplink("switch_01")
 	var pc: Node3D = null if teacher_port.is_empty() else get_node_or_null(teacher_port) as Node3D
 	drop_to_pc("switch_02", pc, true)
-	for id in ["router_lan1", "switch_01", "switch_02"]:
+	for id in ["switch_01", "switch_02"]:
 		set_link(id, true)
 	if pc and pc.has_method("set_link"):
 		pc.call("set_link", true)
 
 
-## A patch cable from a Router port up to a switch port (both plugged).
-func patch(router_id: String, switch_id: String, color: Color = CABLE_PATCH) -> void:
-	if not _ports.has(router_id) or not _ports.has(switch_id):
+## Cable 1 between the two rooms: from port `id` along the inside of the rack
+## (right side in the server room, the ONU's fibre is on the left; left side
+## in the computer room, cable 2 goes down on the right) and out of the top to
+## the cable tray on the ceiling. Plugs the port if it is free.
+func uplink(id: String, color: Color = CABLE_PATCH) -> void:
+	if not _ports.has(id):
 		return
-	plug(router_id, color)
-	plug(switch_id, color)
-	var r: Vector3 = _ports[router_id]
-	var s: Vector3 = _ports[switch_id]
-	_cable([r + Vector3(0, 0, 0.026), r + Vector3(0, 0, 0.05), Vector3(r.x, SWITCH_Y - 0.03, 0.19),
-		s + Vector3(0, 0.01, 0.05), s + Vector3(0, 0, 0.026)], color, "Patch_%s_%s" % [router_id, switch_id])
+	plug(id, color)
+	var p: Vector3 = _ports[id]
+	var side := 0.262 if contents == Contents.ROUTER else -0.262
+	var cable_name := "Uplink_" + id
+	var old := _visual.get_node_or_null(cable_name)
+	if old:
+		old.free()
+	# Under the Router's other ports (keeps them in sight); over the switch,
+	# port 1 is the end of the row.
+	var dip := -0.035 if contents == Contents.ROUTER else 0.03
+	_cable([p + Vector3(0, 0, 0.026), p + Vector3(0, signf(dip) * 0.008, 0.05), Vector3(side, p.y + dip, 0.19),
+		Vector3(side, 0.2, 0.12), Vector3(side, 0.26, 0.0), Vector3(side, 1.5, -0.05)], color, cable_name)
+
+
+func has_uplink(id: String) -> bool:
+	return _visual.get_node_or_null("Uplink_" + id) != null
 
 
 ## A cable from a switch port down the wall, along the floor and up behind the
@@ -339,22 +390,25 @@ func drop_to_pc(switch_id: String, pc: Node3D, plug_pc: bool, color: Color = CAB
 	_cable(points, color, "CableToTeacherPC")
 
 
-## The player plugged into WAN: the Internet line is pulled out and hangs
-## loose in front of the rack (no Internet for the room any more).
+## The player plugged into WAN: the Internet line is pulled out of it and
+## hangs loose from the ONU in front of the rack (no Internet any more).
 func disconnect_internet() -> void:
+	if not _internet:
+		return
 	_internet = false
 	unplug("router_wan")
 	set_link("router_wan", false)
 	var line := _visual.get_node_or_null("InternetLine")
 	if line:
 		line.free()
-	_cable([Vector3(-0.262, 1.5, -0.05), Vector3(-0.262, 0.26, 0.0), Vector3(-0.262, 0.2, 0.12),
-		Vector3(-0.24, -0.1, 0.2), Vector3(-0.2, -0.3, 0.22)], CABLE_INTERNET, "InternetLine")
+	_cable([ONU_PORT + Vector3(0, 0, 0.026), ONU_PORT + Vector3(0, -0.006, 0.05), Vector3(-0.17, -0.1, 0.2),
+		Vector3(-0.15, -0.3, 0.22)], CABLE_INTERNET, "InternetLine")
 
 
-## False once the Internet line was pulled out of WAN (disconnect_internet).
+## False once the Internet line was pulled out of WAN (disconnect_internet);
+## a rack without a Router has no Internet line.
 func is_internet_connected() -> bool:
-	return _internet
+	return _internet and contents == Contents.ROUTER
 
 
 ## The glass door is hidden while the player works inside the rack.
@@ -390,7 +444,7 @@ func _cable(points: Array, color: Color, cable_name: String) -> void:
 	_visual.add_child(CableBuilder.build(points, color, cable_name))
 
 
-func _label(text: String, position: Vector3, pixel: float) -> void:
+func _label(text: String, position: Vector3, pixel: float) -> Label3D:
 	var label := Label3D.new()
 	label.text = text
 	label.pixel_size = pixel
@@ -400,6 +454,7 @@ func _label(text: String, position: Vector3, pixel: float) -> void:
 	label.position = position
 	label.double_sided = false
 	_visual.add_child(label)
+	return label
 
 
 func _box(size: Vector3, position: Vector3, material: Material, part_name: String) -> void:

@@ -563,7 +563,10 @@ func _open_window(id: String, title: String, size: Vector2, build_content: Calla
 		window.position = Vector2(8, 8)
 	else:
 		var offset := _windows.size() * 28.0
-		window.position = Vector2(maxf(140.0, (view.x - size.x) * 0.5 + offset), maxf(20.0, (view.y - size.y) * 0.4 + offset))
+		# Clear of the desktop icons when there is room; a wide window covers
+		# them rather than going under a mission panel on the right.
+		var x := minf(maxf(140.0, (view.x - size.x) * 0.5 + offset), view.x - size.x - 8.0)
+		window.position = Vector2(maxf(8.0, x), maxf(20.0, (view.y - size.y) * 0.4 + offset))
 	window.custom_minimum_size = size
 	Sound.play("window_open")
 	_window_layer.add_child(window)
@@ -1156,20 +1159,38 @@ func _open_recycle_bin() -> void:
 
 # ---------------------------------------------------------------- command prompt
 
+## Columns the console keeps on one line: the longest ipconfig /all row
+## (a full IPv6 address with "(Preferred)") is 85.
+const CMD_COLUMNS := 86
+
+
+## The console font size that fits CMD_COLUMNS in `width` px (15 when it
+## fits, never under 12), so ipconfig keeps its columns.
+static func cmd_font_size(width: float) -> int:
+	for font_size in range(15, 11, -1):
+		if CMD_FONT.get_string_size("0", HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x * CMD_COLUMNS <= width:
+			return font_size
+	return 12
+
+
 func _open_cmd() -> void:
 	var existed := _windows.has("cmd")
-	var window := _open_window("cmd", "Command Prompt", Vector2(640, 380), func(body):
+	# As wide as the desktop allows (left of a mission panel), so ipconfig keeps
+	# its columns.
+	var room := _root.get_viewport_rect().size.x - reserved_right - 16.0
+	var width := clampf(room, 640.0, 860.0)
+	var window := _open_window("cmd", "Command Prompt", Vector2(width, 380), func(body):
 		var column := VBoxContainer.new()
 		body.add_child(column)
 		var console_style := _flat(Color(0.05, 0.05, 0.07), 2)
 		_cmd_output = RichTextLabel.new()
 		_cmd_output.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		_cmd_output.custom_minimum_size = Vector2(600, 270)
+		_cmd_output.custom_minimum_size = Vector2(width - 40.0, 270)
 		_cmd_output.scroll_following = true
 		_cmd_output.selection_enabled = true
 		_cmd_output.add_theme_stylebox_override("normal", console_style)
 		_cmd_output.add_theme_color_override("default_color", Color(0.85, 0.9, 0.85))
-		_cmd_output.add_theme_font_size_override("normal_font_size", 15)
+		_cmd_output.add_theme_font_size_override("normal_font_size", cmd_font_size(width - 64.0))
 		# Bundled console font: a SystemFont found nothing in the browser build.
 		_cmd_output.add_theme_font_override("normal_font", CMD_FONT)
 		column.add_child(_cmd_output)
@@ -1238,25 +1259,73 @@ func run_command(line: String) -> void:
 			_cmd_print("'%s' is not recognized as an internal or external command.\n" % parts[0])
 
 
+## ipconfig in the real Windows layout (labels dotted to one column, a second
+## value on its own line under the first). Fixed and generated numbers:
+## ComputerStation.IPV6_PREFIX.
 func _cmd_ipconfig(all: bool) -> void:
-	var lines := "\n%s IP Configuration\n" % OS_NAME
+	var lines := PackedStringArray(["", "%s IP Configuration" % OS_NAME, ""])
 	if all:
-		lines += "\n   Host Name . . . . . . . . . : %s\n" % station.hostname
-	lines += "\nEthernet adapter Ethernet:\n\n"
+		lines.append_array([
+			_ipconfig_row("Host Name", station.hostname),
+			_ipconfig_row("Primary Dns Suffix ", ""),
+			_ipconfig_row("Node Type", "Hybrid"),
+			_ipconfig_row("IP Routing Enabled", "No"),
+			_ipconfig_row("WINS Proxy Enabled", "No"),
+		])
+	lines.append_array(["", "Ethernet adapter Ethernet:", ""])
+	var v6 := station.ipv6_info()
+	var zone := "%" + str(v6["index"])
+	var preferred := "(Preferred)" if all else ""
 	if not station.network_connected:
-		lines += "   Media State . . . . . . . . : Media disconnected\n"
+		lines.append(_ipconfig_row("Media State", "Media disconnected"))
+		lines.append(_ipconfig_row("Connection-specific DNS Suffix ", ""))
 		if all:
-			lines += "   Physical Address. . . . . . : %s\n" % station.mac_address
+			lines.append_array([
+				_ipconfig_row("Description", station.nic_description),
+				_ipconfig_row("Physical Address", station.mac_address),
+				_ipconfig_row("DHCP Enabled", "No"),
+				_ipconfig_row("Autoconfiguration Enabled", "Yes"),
+			])
 	else:
+		lines.append(_ipconfig_row("Connection-specific DNS Suffix ", ""))
 		if all:
-			lines += "   Physical Address. . . . . . : %s\n" % station.mac_address
-			lines += "   DHCP Enabled. . . . . . . . : No\n"
-		lines += "   IPv4 Address. . . . . . . . : %s\n" % station.ip_address
-		lines += "   Subnet Mask . . . . . . . . : %s\n" % station.subnet_mask
-		lines += "   Default Gateway . . . . . . : %s\n" % station.gateway
+			lines.append_array([
+				_ipconfig_row("Description", station.nic_description),
+				_ipconfig_row("Physical Address", station.mac_address),
+				_ipconfig_row("DHCP Enabled", "No"),
+				_ipconfig_row("Autoconfiguration Enabled", "Yes"),
+			])
+		lines.append_array([
+			_ipconfig_row("IPv6 Address", String(v6["global"]) + preferred),
+			_ipconfig_row("Temporary IPv6 Address", String(v6["temporary"]) + preferred),
+			_ipconfig_row("Link-local IPv6 Address", String(v6["link_local"]) + zone + preferred),
+			_ipconfig_row("IPv4 Address", station.ip_address + preferred),
+			_ipconfig_row("Subnet Mask", station.subnet_mask),
+			_ipconfig_row("Default Gateway", ComputerStation.IPV6_GATEWAY + zone),
+			IPCONFIG_INDENT + station.gateway,
+		])
 		if all:
-			lines += "   DNS Servers . . . . . . . . : %s\n" % station.dns_server
-	_cmd_print(lines)
+			lines.append_array([
+				_ipconfig_row("DHCPv6 IAID", str(v6["iaid"])),
+				_ipconfig_row("DHCPv6 Client DUID", String(v6["duid"])),
+				_ipconfig_row("DNS Servers", station.dns_server),
+				_ipconfig_row("NetBIOS over Tcpip", "Enabled"),
+			])
+	_cmd_print("\n".join(lines) + "\n")
+
+
+## Where values start in ipconfig (Windows: 3 spaces, 33 of label and dots, " : ").
+const IPCONFIG_INDENT := "                                       "
+
+
+## "   IPv4 Address. . . . . . . . . . . : value", dotted like Windows: the
+## label, then ". " pairs on the even columns up to the colon. A label ending
+## in a space ("Connection-specific DNS Suffix ") keeps it, as Windows does.
+static func _ipconfig_row(label: String, value: String) -> String:
+	var text := label
+	while text.length() < 33:
+		text += " " if text.length() % 2 == 1 else "."
+	return ("   %s : %s" % [text.substr(0, 33), value]).strip_edges(false, true)
 
 
 func _cmd_ping(target: String) -> void:

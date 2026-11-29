@@ -1,50 +1,65 @@
 class_name InstallPanel
 extends CanvasLayer
 
-## Installing the two cables at the open wall rack (right side of the screen):
-##   1. cable 1 into a Router port: WAN or LAN 1-4 (decision E, once)
-##   2. its other end into Switched Hub port 1
-##   3. cable 2 into Switched Hub port 2
-##   4. run cable 2 along the cable route to the teacher's PC
-## and later, after plugging the PC, looking at the switch's port LEDs.
+## Installing the two cables (right side of the screen), in two places, as a
+## real school does it: the Router is in the server room, the Switched Hub in
+## the computer room's wall rack.
+##   server room rack (mode "server"):
+##     1. cable 1 into a Router port: WAN or LAN 1-4 (decision E, once)
+##     2. cable 1 goes up into the cable tray, along to the computer room
+##   computer room wall rack (mode "rack"):
+##     3. the other end of cable 1 (down from the ceiling) into switch port 1
+##     4. cable 2 into Switched Hub port 2
+##     5. run cable 2 along the cable route to the teacher's PC
+## and later, after plugging the PC, looking at the switch's port LEDs ("leds").
 ## Plugging is by hand (PlugBoard): for each step one RJ45 head waits in
-## front of the rack with its cable coming up from below; the player drags
-## it into a port. Only the ports the step allows take it (any Router port
-## for cable 1 - that is the decision; switch port 1, then 2). Q / E views:
-## 1 switch ports close up, 2 the whole rack (look only), 3 the Router close
-## up; a head can be dragged only in the close-up of its own device. Running
-## cable 2 down to the teacher's PC follows by itself.
+## front of the rack; the player drags it into a port. Only the ports the
+## step allows take it (any Router port for cable 1 - that is the decision;
+## switch port 1, then 2). Q / E views: 1 the device close up, 2 the whole
+## rack (look only); a head can be dragged only in the close-up. Steps 2 and
+## 5 (running the cable) follow by themselves.
 ## The controller does the wiring when `step_done` fires.
 
 signal step_done(step: String, value: String)
+signal server_done
 signal rack_done
 signal leds_checked
 signal leave_requested
 
-const RACK_STEPS := ["router", "switch1", "switch2", "route"]
+const SERVER_STEPS := ["router", "uplink"]
+const STEPS := ["router", "uplink", "switch1", "switch2", "route"]
+## Steps that run by themselves after the one before.
+const AUTO_STEPS := ["uplink", "route"]
 const TITLES := {
-	"router": "เสียบสายเส้นที่ 1 เข้า Router",
+	"router": "เสียบสายเส้นที่ 1 เข้า Router ในห้อง Server",
+	"uplink": "เดินสายเส้นที่ 1 ตามรางสายไปห้องคอม",
 	"switch1": "เสียบปลายอีกด้านเข้า Switched Hub พอร์ต 1",
 	"switch2": "เสียบสายเส้นที่ 2 เข้า Switched Hub พอร์ต 2",
 	"route": "เดินสายเส้นที่ 2 ไปยังคอมพิวเตอร์ครู",
 }
 const HELP := {
 	"router": "สายเส้นที่ 1 (Router → Switched Hub) — ลากหัวสายไปเสียบพอร์ตของ Router ที่ถูกต้อง (เสียบได้ครั้งเดียว)\nกด Q / E เพื่อเปลี่ยนมุมมอง",
-	"switch1": "ลากหัวอีกด้านของสายเส้นที่ 1 ไปเสียบพอร์ต 1 ของ Switched Hub 24 Port ตามใบงาน\nกด Q / E เพื่อเปลี่ยนมุมมอง",
+	"uplink": "กำลังเดินสายเส้นที่ 1 ขึ้นรางสายบนเพดาน จากห้อง Server ไปยัง Wall Rack ในห้องคอมพิวเตอร์",
+	"switch1": "สายเส้นที่ 1 เดินมาจาก Router ในห้อง Server ตามรางสายแล้ว — ลากหัวอีกด้านไปเสียบพอร์ต 1 ของ Switched Hub 24 Port ตามใบงาน\nกด Q / E เพื่อเปลี่ยนมุมมอง",
 	"switch2": "ลากหัวด้านหนึ่งของสายเส้นที่ 2 (Switched Hub → คอมพิวเตอร์ครู) ไปเสียบพอร์ต 2\nกด Q / E เพื่อเปลี่ยนมุมมอง",
 	"route": "กำลังเดินสายเส้นที่ 2 ลงตามผนังและใต้โต๊ะครู ไปยังด้านหลังคอมพิวเตอร์ครู",
 }
 const ROUTER_PORTS := [["router_wan", "WAN"], ["router_lan1", "LAN 1"], ["router_lan2", "LAN 2"], ["router_lan3", "LAN 3"], ["router_lan4", "LAN 4"]]
+const ROUTER_IDS := ["router_wan", "router_lan1", "router_lan2", "router_lan3", "router_lan4"]
 
 var step_index := 0
-var mode := "rack" # "rack" or "leds"
+var mode := "server" # "server", "rack" or "leds"
+## The computer room's wall rack (Switched Hub) and the server room rack (Router).
 var rack: WallRack9U
+var server_rack: WallRack9U
 ## Dragging the heads into the rack's ports.
 var board: PlugBoard
-## The rack opens on the whole-rack view (index in rack_views()).
+## A rack opens on the whole-rack view (index in rack_views()); the head is
+## dragged in the close-up (DRAG_VIEW).
 const OVERVIEW_VIEW := 1
+const DRAG_VIEW := 0
 const CABLE_COLOR := Color(0.16, 0.42, 0.85)
-## Seconds before cable 2 is run down to the PC after it is plugged.
+## Seconds before a plugged cable is run on by itself (uplink, route).
 const ROUTE_DELAY := 0.6
 var router_port := ""
 var _temp: Node3D
@@ -83,8 +98,9 @@ func _ready() -> void:
 	col.add_child(leave)
 
 
-func setup(wall_rack: WallRack9U) -> void:
+func setup(wall_rack: WallRack9U, server_room_rack: WallRack9U) -> void:
 	rack = wall_rack
+	server_rack = server_room_rack
 	board = PlugBoard.new()
 	board.name = "RackPlugBoard"
 	board.glow_size = Vector3(0.016, 0.013, 0.008)
@@ -99,7 +115,7 @@ func open(new_mode: String) -> void:
 	visible = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_refresh()
-	if mode == "rack":
+	if mode in ["server", "rack"]:
 		_start_step(true)
 
 
@@ -110,25 +126,27 @@ func close() -> void:
 	_clear_head()
 
 
-## Q / E views at the rack.
-## Q / E views at the rack: the head of the current step can be dragged only
-## in the close-up of the device it goes into.
+## The rack the player is working at.
+func cabinet() -> WallRack9U:
+	return server_rack if mode == "server" else rack
+
+
+## Q / E views at the open rack: the device close up (the head of the current
+## step can be dragged only there), then the whole rack (look only).
 func rack_views() -> Array:
-	var routers := ["router_wan", "router_lan1", "router_lan2", "router_lan3", "router_lan4"]
+	var step := current_step()
+	if mode == "server":
+		return [
+			{"name": "Router (WAN / LAN 1–4)", "xform": server_rack.close_view(ROUTER_IDS, 0.17), "drag": step == "router"},
+			{"name": "ภาพรวมตู้ Rack ห้อง Server", "xform": server_rack.view_transform(), "drag": false},
+		]
 	var switches := []
 	for i in 12:
 		switches.append("switch_%02d" % (i + 1))
-	var step := current_step()
 	return [
 		{"name": "Switched Hub พอร์ต 1–12", "xform": rack.close_view(switches, 0.15), "drag": step in ["switch1", "switch2"]},
 		{"name": "ภาพรวมตู้ Rack", "xform": rack.view_transform(), "drag": false},
-		{"name": "Router (WAN / LAN 1–4)", "xform": rack.close_view(routers, 0.17), "drag": step == "router"},
 	]
-
-
-## The close-up view where this step's head is dragged.
-func drag_view() -> int:
-	return 2 if current_step() == "router" else 0
 
 
 ## The plane the head moves on: a little in front of its device's ports.
@@ -140,7 +158,7 @@ func _drag_z() -> float:
 func allowed_ports() -> PackedStringArray:
 	match current_step():
 		"router":
-			return PackedStringArray(["router_wan", "router_lan1", "router_lan2", "router_lan3", "router_lan4"])
+			return PackedStringArray(ROUTER_IDS)
 		"switch1":
 			return PackedStringArray(["switch_01"])
 		"switch2":
@@ -148,42 +166,52 @@ func allowed_ports() -> PackedStringArray:
 	return PackedStringArray()
 
 
-## The head of this step waiting in front of the rack (rack space).
+## The head of this step waiting in front of its rack (rack space).
 func _home() -> Vector3:
 	match current_step():
 		"router":
 			# Right of LAN 4, level with the ports (the Internet line comes into WAN from the left).
-			return Vector3(rack.port_local("router_lan4").x + 0.018, rack.port_local("router_lan4").y, _drag_z())
+			var lan4 := server_rack.port_local("router_lan4")
+			return Vector3(lan4.x + 0.018, lan4.y, _drag_z())
 		"switch1":
-			return Vector3(rack.port_local("switch_01").x - 0.015, WallRack9U.SWITCH_Y - 0.038, _drag_z())
+			# Cable 1 comes down from the ceiling: its head waits above port 1.
+			return Vector3(rack.port_local("switch_01").x + 0.012, WallRack9U.SWITCH_Y + 0.032, _drag_z())
 		_:
 			return Vector3(rack.port_local("switch_02").x + 0.025, WallRack9U.SWITCH_Y - 0.038, _drag_z())
+
+
+## True when this step is plugged by hand at the rack that is open.
+func _step_here() -> bool:
+	var step := current_step()
+	return (mode == "server" and step == "router") or (mode == "rack" and step in ["switch1", "switch2"])
 
 
 ## `at_overview`: the rack just opened (whole-rack view); otherwise the camera
 ## glides to the close-up where the new head waits.
 func _start_step(at_overview: bool) -> void:
-	if rack == null or not visible or not current_step() in ["router", "switch1", "switch2"]:
+	if cabinet() == null or not visible or not _step_here():
 		return
 	_clear_head()
+	var at := cabinet()
 	_temp = Node3D.new()
 	_temp.name = "InstallTemp"
-	rack.add_child(_temp)
+	at.add_child(_temp)
 	_head = PlugBoard.make_head(CABLE_COLOR)
 	_head.name = "Head"
 	_head.position = _home()
 	_temp.add_child(_head)
 	var sockets := {}
 	for id in allowed_ports():
-		sockets[id] = rack.port_socket(id)
-	board.drag_plane = Plane(rack.global_basis.z.normalized(), rack.global_transform * Vector3(0, 0, _drag_z()))
+		sockets[id] = at.port_socket(id)
+	board.drag_plane = Plane(at.global_basis.z.normalized(), at.global_transform * Vector3(0, 0, _drag_z()))
 	board.hint = "ลากหัว RJ45 ไปเสียบที่พอร์ต" + ("ของ Router" if current_step() == "router" else " %d ของ Switched Hub" % (1 if current_step() == "switch1" else 2))
-	board.begin(get_viewport().get_camera_3d(), rack_views(), {"head": _head}, sockets, PackedStringArray(), OVERVIEW_VIEW if at_overview else drag_view())
+	board.begin(get_viewport().get_camera_3d(), rack_views(), {"head": _head}, sockets, PackedStringArray(), OVERVIEW_VIEW if at_overview else DRAG_VIEW)
 	_rebuild_tail()
 
 
-## The cable behind the waiting head: from below the rack (cable 1's first
-## end, cable 2), or from the Router port cable 1 went into.
+## The cable behind the waiting head: from the coil below the rack (cable 1
+## at the Router, cable 2), or down from the ceiling (cable 1's other end,
+## run over from the server room).
 func _rebuild_tail() -> void:
 	if _temp == null or _head == null:
 		return
@@ -191,16 +219,15 @@ func _rebuild_tail() -> void:
 	if old:
 		old.free()
 	var h := _head.transform
-	var points := [h * Vector3(0, 0, 0.033), h * Vector3(0, -0.006, 0.05)]
+	var front := h.origin.z + 0.05
+	var points := []
 	match current_step():
 		"router":
-			var front := h.origin.z + 0.05
-			points.append_array([Vector3(h.origin.x, h.origin.y - 0.03, front), Vector3(h.origin.x, -0.6, front)])
+			points = [h * Vector3(0, 0, 0.033), h * Vector3(0, -0.006, 0.05), Vector3(h.origin.x, h.origin.y - 0.03, front), Vector3(h.origin.x, -0.6, front)]
 		"switch1":
-			var r := rack.port_local(router_port)
-			points.append_array([r + Vector3(0, -0.012, 0.06), r + Vector3(0, 0, 0.034)])
+			points = [h * Vector3(0, 0, 0.033), h * Vector3(0, 0.006, 0.05), Vector3(h.origin.x, h.origin.y + 0.03, front), Vector3(h.origin.x, 0.6, front)]
 		_:
-			points.append_array([Vector3(0.262, WallRack9U.SWITCH_Y - 0.04, 0.19), Vector3(0.262, -0.2, 0.12), Vector3(0.262, -0.6, 0.12)])
+			points = [h * Vector3(0, 0, 0.033), h * Vector3(0, -0.006, 0.05), Vector3(0.262, WallRack9U.SWITCH_Y - 0.04, 0.19), Vector3(0.262, -0.2, 0.12), Vector3(0.262, -0.6, 0.12)]
 	_temp.add_child(CableBuilder.build(points, CABLE_COLOR, "Tail", 0.003))
 
 
@@ -213,11 +240,12 @@ func _clear_head() -> void:
 
 ## The Internet line pops out the moment a head is pushed into WAN.
 func _on_head_in(_plug: String, socket: String) -> void:
-	if socket == "router_wan" and rack.is_internet_connected():
-		rack.disconnect_internet()
+	if socket == "router_wan" and server_rack.is_internet_connected():
+		server_rack.disconnect_internet()
 
 
 ## The head is in (and a second has passed): the rack draws the real plug.
+## A step that runs by itself (the cable to the next place) follows.
 func _on_head_done() -> void:
 	var port: String = board.connected.keys()[0] if not board.connected.is_empty() else ""
 	board.end(true)
@@ -227,20 +255,25 @@ func _on_head_done() -> void:
 		_finish_step(port)
 	else:
 		_finish_step("")
-	if current_step() == "route":
+	var step := current_step()
+	if step in AUTO_STEPS:
 		await get_tree().create_timer(ROUTE_DELAY).timeout
-		if current_step() == "route":
+		if current_step() == step:
 			_finish_step("")
 	else:
 		_start_step(false)
 
 
+func server_finished() -> bool:
+	return step_index >= SERVER_STEPS.size()
+
+
 func rack_finished() -> bool:
-	return step_index >= RACK_STEPS.size()
+	return step_index >= STEPS.size()
 
 
 func current_step() -> String:
-	return "" if rack_finished() else RACK_STEPS[step_index]
+	return "" if rack_finished() else STEPS[step_index]
 
 
 ## Pushes the waiting head into `port_id` (what a drop on it does; tests).
@@ -257,10 +290,12 @@ func confirm_leds() -> void:
 
 func _finish_step(value: String) -> void:
 	var step := current_step()
-	Sound.play("crimp" if step != "route" else "click")
+	Sound.play("click" if step in AUTO_STEPS else "crimp")
 	step_done.emit(step, value)
 	step_index += 1
 	_refresh()
+	if step == SERVER_STEPS[-1]:
+		server_done.emit()
 	if rack_finished():
 		rack_done.emit()
 
@@ -273,7 +308,7 @@ func _refresh() -> void:
 	if mode == "leds":
 		_title.text = "ตรวจไฟสถานะพอร์ต"
 		_steps_box.add_child(GameUI.label("ดูไฟ Link ของพอร์ตที่ใช้งาน", 15, GameUI.ACCENT, true))
-		var help := GameUI.label("สังเกตไฟสถานะ (Link) ของ Switched Hub พอร์ต 1 และ 2 และพอร์ตของ Router ที่เสียบสายไว้ ไฟเขียวติดแสดงว่ามีการเชื่อมต่อ", 16, GameUI.INK)
+		var help := GameUI.label("สังเกตไฟสถานะ (Link) ของ Switched Hub พอร์ต 1 (สายจาก Router ในห้อง Server) และพอร์ต 2 (สายไปคอมพิวเตอร์ครู) ไฟเขียวติดแสดงว่ามีการเชื่อมต่อ", 16, GameUI.INK)
 		help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_action_box.add_child(help)
 		var ok := GameUI.button("ตรวจแล้ว", true, 240)
@@ -282,13 +317,20 @@ func _refresh() -> void:
 		ok.pressed.connect(confirm_leds)
 		_action_box.add_child(ok)
 		return
-	_title.text = "ติดตั้งสาย LAN ที่ Wall Rack"
-	for i in RACK_STEPS.size():
+	_title.text = "ติดตั้งสาย LAN ที่ตู้ Rack ห้อง Server" if mode == "server" else "ติดตั้งสาย LAN ที่ Wall Rack"
+	for i in STEPS.size():
 		var color := GameUI.OK if i < step_index else (GameUI.ACCENT if i == step_index else GameUI.INK_SOFT)
-		_steps_box.add_child(GameUI.label(("%d. " % (i + 1)) + TITLES[RACK_STEPS[i]] + ("  (เสร็จ)" if i < step_index else ""), 15, color, i == step_index))
+		_steps_box.add_child(GameUI.label(("%d. " % (i + 1)) + TITLES[STEPS[i]] + ("  (เสร็จ)" if i < step_index else ""), 15, color, i == step_index))
 	var step := current_step()
+	var done_text := ""
 	if step == "":
-		_action_box.add_child(GameUI.label("ติดตั้งที่ตู้เรียบร้อยแล้ว ต่อไปไปเสียบสายที่คอมพิวเตอร์ครู", 16, GameUI.OK, true))
+		done_text = "ติดตั้งที่ตู้เรียบร้อยแล้ว ต่อไปไปเสียบสายที่คอมพิวเตอร์ครู"
+	elif mode == "server" and server_finished():
+		done_text = "เสียบสายเข้า Router แล้ว ต่อไปไปเสียบปลายอีกด้านที่ Switched Hub ใน Wall Rack ห้องคอมพิวเตอร์"
+	if done_text != "":
+		var done := GameUI.label(done_text, 16, GameUI.OK, true)
+		done.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_action_box.add_child(done)
 		return
 	var help := GameUI.label(HELP[step], 16, GameUI.INK)
 	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

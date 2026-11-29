@@ -78,6 +78,29 @@ func _run() -> void:
 	manager.desktop.run_command("ipconfig")
 	var out: String = manager.desktop._cmd_output.get_parsed_text()
 	_check(out.contains("192.168.1.101") and out.contains("192.168.1.1"), "ipconfig output wrong")
+	# The real Windows layout: fixed numbers (IPv4 settings, the network's IPv6
+	# prefix, fe80::1) and the computer's own generated ones.
+	var v6 := it_pc.ipv6_info()
+	var zone := "%" + str(v6["index"])
+	for row in ["   Connection-specific DNS Suffix  . :", "   IPv6 Address. . . . . . . . . . . : " + v6["global"],
+			"   Temporary IPv6 Address. . . . . . : " + v6["temporary"],
+			"   Link-local IPv6 Address . . . . . : " + v6["link_local"] + zone,
+			"   IPv4 Address. . . . . . . . . . . : 192.168.1.101", "   Subnet Mask . . . . . . . . . . . : 255.255.255.0",
+			"   Default Gateway . . . . . . . . . : fe80::1" + zone + "\n                                       192.168.1.1"]:
+		_check(out.contains(row), "ipconfig row as on Windows: " + row)
+	_check(String(v6["global"]).begins_with(ComputerStation.IPV6_PREFIX + ":") and String(v6["temporary"]).begins_with(ComputerStation.IPV6_PREFIX + ":")
+		and v6["global"] != v6["temporary"] and String(v6["link_local"]).begins_with("fe80::"), "IPv6: fixed prefix, generated interface IDs")
+	_check(it_pc.ipv6_info() == v6, "generated numbers stay the same on the same computer")
+	var other_pc := manager.find_host("PC-R1-L1") as ComputerStation
+	_check(other_pc != null and other_pc.ipv6_info()["global"] != v6["global"], "each computer generates its own IPv6 address")
+	_check(not out.contains("DNS Servers") and not out.contains("Physical Address"), "plain ipconfig has no /all rows")
+	manager.desktop.run_command("cls")
+	manager.desktop.run_command("ipconfig /all")
+	out = manager.desktop._cmd_output.get_parsed_text()
+	for row in ["   Host Name . . . . . . . . . . . . : " + it_pc.hostname, "   Description . . . . . . . . . . . : Realtek PCIe GbE Family Controller",
+			"   Physical Address. . . . . . . . . : " + it_pc.mac_address, "   IPv4 Address. . . . . . . . . . . : 192.168.1.101(Preferred)",
+			"   DHCPv6 Client DUID. . . . . . . . : 00-01-00-01-", "   DNS Servers . . . . . . . . . . . : " + it_pc.dns_server]:
+		_check(out.contains(row), "ipconfig /all row: " + row)
 	manager.desktop.run_command("ping 192.168.1.11")
 	await create_timer(2.2).timeout
 	out = manager.desktop._cmd_output.get_parsed_text()

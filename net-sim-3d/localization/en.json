@@ -1,6 +1,6 @@
 {
   "จุดเชื่อมต่ออินเทอร์เน็ตของห้อง": "The room's internet connection point",
-  "ระหว่างกล่อง ONU ของผู้ให้บริการกับ Wall Rack 9U": "Between the ISP's ONU box and the 9U wall rack",
+  "ตู้ Rack ในห้อง Server ต่อจากกล่อง ONU ของผู้ให้บริการ": "Server Room rack, after the ISP's ONU box",
   "สายอินเทอร์เน็ตจากผู้ให้บริการ (ISP) มาถึงกล่อง ONU แล้ว ห้องคอมใช้เครือข่ายวง 192.168.10.x ซึ่งเป็นคนละวงกับอินเทอร์เน็ต เลือกอุปกรณ์ที่ต่อจาก ONU เพื่อส่งข้อมูลระหว่างสองเครือข่ายนี้ ให้คอมพิวเตอร์ทั้ง 21 เครื่องใช้อินเทอร์เน็ตร่วมกันได้": "The internet line from the ISP already reaches the ONU box. The computer room uses the 192.168.10.x network, which is a different network from the internet. Choose the device that connects to the ONU and passes data between these two networks so all 21 computers can share the internet.",
   "ข้อมูลต้องข้ามจากเครือข่ายวงหนึ่งไปอีกวงหนึ่ง อุปกรณ์ใดทำหน้าที่หาเส้นทางส่งข้อมูลระหว่างเครือข่ายต่างวง": "Data must cross from one network to another. Which device finds the route for data between different networks?",
   "อุปกรณ์ศูนย์กลางภายใน Wall Rack": "Central device inside the wall rack",
@@ -295,10 +295,8 @@
   "ออกจากตู้ (Esc)": "Leave Rack (Esc)",
   "ตรวจไฟสถานะพอร์ต": "Check Port Status Lights",
   "ดูไฟ Link ของพอร์ตที่ใช้งาน": "Inspect the active ports' link lights",
-  "สังเกตไฟสถานะ (Link) ของ Switched Hub พอร์ต 1 และ 2 และพอร์ตของ Router ที่เสียบสายไว้ ไฟเขียวติดแสดงว่ามีการเชื่อมต่อ": "Check the link lights on switched hub ports 1 and 2 and the connected router port. A green light indicates a connection.",
   "ตรวจแล้ว": "Checked",
   "ติดตั้งที่ตู้เรียบร้อยแล้ว ต่อไปไปเสียบสายที่คอมพิวเตอร์ครู": "Rack installation complete. Next, connect the cable to the teacher's computer.",
-  "หัวหน้างาน Data Center|แบบอุปกรณ์ของห้องคอมใหม่ผ่านแล้ว ทีมติดตั้ง**Router** กับ **Switched Hub 24 Port** ไว้ใน Wall Rack ให้แล้ว ขั้นต่อไปเราต้อง**เตรียมสาย LAN**สำหรับติดตั้ง": "Data Center Supervisor|The new room's device plan has passed. The team has installed the **router** and **24-port switched hub** in the wall rack. Next, **prepare the LAN cables**.",
   "หัวหน้างาน Data Center|ใบงานนี้มีจุดเชื่อมต่อ **2 จุด** คือ **Router กับ Switched Hub** และ **Switched Hub กับคอมพิวเตอร์ครู** เลือกชนิดสายให้เหมาะกับแต่ละจุด แล้วเข้าหัวสายตามมาตรฐาน **T568B**": "Data Center Supervisor|This work order has **two connections**: **Router to Switched Hub** and **Switched Hub to Teacher PC**. Choose a suitable cable type for each, then crimp both ends to **T568B**.",
   "หัวหน้างาน Data Center|อุปกรณ์อยู่บน**โต๊ะว่างในห้องนี้** หยิบให้ครบ แล้วตรวจสายด้วย **LAN Cable Tester** ให้เรียบร้อยก่อนนำไปติดตั้งที่ห้องคอม": "Data Center Supervisor|The tools are on the **spare desk in this room**. Collect them all and check your cables with the **LAN Cable Tester** before installing them.",
   "หัวหน้างาน Data Center|สายกับหัว RJ45 มีจำกัด งานนี้**ทำได้ครั้งเดียว** ค่อย ๆ ทำให้ถูกตั้งแต่แรกนะ": "Data Center Supervisor|Cable and RJ45 connectors are limited, so you have **one attempt**. Take your time and get it right.",
@@ -736,7 +734,7 @@
   "ห้องเก็บอุปกรณ์ทำความสะอาด": "Cleaning supplies",
   "ไม่ใช่": "No",
   "แล้ว": "Done",
-  "ผู้ให้บริการอินเทอร์เน็ต (ISP) ติดตั้งกล่อง ONU ไว้แล้ว อุปกรณ์จุดที่ 1 ต่อจาก ONU แล้วส่งต่อเข้า Wall Rack 9U": "The internet service provider (ISP) has already installed the ONU box. The device at point 1 connects to the ONU and feeds the 9U wall rack.",
+  "ผู้ให้บริการอินเทอร์เน็ต (ISP) ติดตั้งกล่อง ONU ไว้ในห้อง Server แล้ว อุปกรณ์จุดที่ 1 ติดตั้งในตู้ Rack ห้อง Server ต่อจาก ONU แล้วเดินสาย LAN ไปเข้า Wall Rack 9U ในห้องคอม": "The ISP has already installed the ONU box in the Server Room. The point 1 device goes in the Server Room rack after the ONU, and a LAN cable runs from it to the 9U wall rack in the Computer Room.",
   "ห้องคอมพิวเตอร์ใช้เครือข่ายวง 192.168.10.x ซึ่งเป็นคนละวงกับอินเทอร์เน็ต อุปกรณ์พกพาที่ใช้ Wi-Fi ต้องอยู่วงเดียวกับห้อง": "The computer room uses the 192.168.10.x network, a different network from the internet. Mobile devices on Wi-Fi must be on the room's network.",
   "อินเทอร์เน็ต": "Internet"
 }
