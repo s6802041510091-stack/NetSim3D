@@ -6,14 +6,18 @@ extends Node
 ##   1. the desk phone in IT Support rings: the female teacher (ครูสาว) has no
 ##      Internet in the teachers' room -> the timer starts
 ##   2. talk to her: she stands up and waits beside her desk
-##   3. symptoms: her screen shows LAN ✗, the NIC port at the back has no LED
-##   4. test the cable: pick the tool, the LAN Cable Tester shows all 8 wires
+##   3. at her PC first (advisor, 2026-11-30): the screen shows LAN ✗; in the
+##      Command Prompt ipconfig lists no adapter and devmgmt.msc (Device
+##      Manager) has no Network adapters, then on standing up: what does it
+##      mean? (the card itself, not its driver; hints, choose again)
+##   4. confirm at the case: the NIC port at the back has no LED
+##   5. test the cable: pick the tool, the LAN Cable Tester shows all 8 wires
 ##      match -> the player's verdict
-##   5. plug the same cable into STAFF-PC-03: it works -> the conclusion
-##   6. the evidence and "what next?" (5 shuffled options, hints, choose again)
-##   7. the spare part from the storage room, 8. the replace animation
-##   9. ping the Default Gateway and open the website, 10. tell her,
-##   11. report to the supervisor -> score (Mission04State) -> summary
+##   6. plug the same cable into STAFF-PC-03: it works -> the conclusion
+##   7. the evidence and "what next?" (6 shuffled options, hints, choose again)
+##   8. the spare part from the storage room, 9. the repair by hand
+##   10. ping the Default Gateway and open the website, 11. tell her,
+##   12. report to the supervisor -> score (Mission04State) -> summary
 
 signal call_answered
 ## The player clicked the thing a close-up asked for (_wait_click).
@@ -59,7 +63,7 @@ const CALL := [
 ]
 const MEET := [
 	"ครูสาว|มาแล้วเหรอคะ เครื่องนี้แหละค่ะ เมื่อเช้ายังใช้ได้อยู่เลย ตอนนี้เปิดเว็บไม่ขึ้นเลยค่ะ",
-	"คุณ|เดี๋ยวผมขอตรวจสอบที่เครื่องก่อนนะครับ เริ่มจากสาย LAN และพอร์ตเครือข่ายครับ",
+	"คุณ|เดี๋ยวผมขอตรวจสอบที่เครื่องก่อนนะครับ เริ่มจากใช้คำสั่งใน Command Prompt ดูว่าเครื่องเห็นการ์ดเครือข่ายหรือเปล่าครับ",
 	"ครูสาว|ได้ค่ะ งั้นครูลุกให้ ตามสบายเลยนะคะ",
 ]
 const WAITING := ["ครูสาว|ตามสบายเลยค่ะ ครูรออยู่ตรงนี้นะคะ"]
@@ -69,8 +73,8 @@ const TELL := [
 ]
 const THANKS := ["ครูสาว|ตอนนี้ใช้งานอินเทอร์เน็ตได้แล้วค่ะ ขอบคุณมากนะคะ"]
 const REPORT := [
-	"คุณ|เครื่องในห้องพักครูเชื่อมต่อเครือข่ายไม่ได้ครับ ผมตรวจสาย LAN และทดลองกับเครื่องอื่นแล้วสายปกติ จึงเปลี่ยน Network Interface Card ตอนนี้ใช้งานได้แล้วครับ",
-	"หัวหน้างาน Data Center|ทำได้ดี คุณตรวจสอบจาก**สาย LAN** ก่อน แล้วจึงใช้**หลักฐานตัดสาเหตุ**จนพบว่า Network Interface Card มีปัญหา",
+	"คุณ|เครื่องในห้องพักครูเชื่อมต่อเครือข่ายไม่ได้ครับ ผมใช้ ipconfig และ Device Manager ตรวจแล้ว Windows มองไม่เห็นการ์ดเครือข่าย จากนั้นตรวจสาย LAN และทดลองกับเครื่องอื่นแล้วสายปกติ จึงเปลี่ยน Network Interface Card ตอนนี้ใช้งานได้แล้วครับ",
+	"หัวหน้างาน Data Center|ทำได้ดี คุณตรวจด้วย**คำสั่งที่เครื่อง**ก่อน แยกได้ว่าเป็นที่**ตัวการ์ด ไม่ใช่ Driver** แล้วจึงใช้**หลักฐานตัดสาเหตุ**จนแน่ใจว่าต้องเปลี่ยน Network Interface Card",
 ]
 const SUPERVISOR_BUSY := ["หัวหน้างาน Data Center|งานที่ห้องพักครูเรียบร้อยแล้วค่อยมารายงานนะ"]
 
@@ -109,7 +113,8 @@ const HEADING := "วิเคราะห์และแก้ปัญหา�
 const STEPS := [
 	"รับสายโทรศัพท์ที่โต๊ะทำงานในห้อง IT Support",
 	"ไปพบครูสาวที่ห้องพักครู",
-	"ตรวจอาการ: หน้าจอ และไฟพอร์ตการ์ดเครือข่าย",
+	"ตรวจที่เครื่อง: Command Prompt และ Device Manager",
+	"ดูไฟพอร์ตการ์ดเครือข่ายด้านหลังเครื่อง",
 	"ตรวจสาย LAN ด้วยเครื่องมือที่เหมาะสม",
 	"ทดลองสายเส้นเดิมกับคอมพิวเตอร์อีกเครื่อง (STAFF-PC-03)",
 	"วิเคราะห์หลักฐานและเลือกวิธีแก้ไข",
@@ -120,7 +125,13 @@ const STEPS := [
 	"รายงานหัวหน้างาน Data Center",
 ]
 
-enum Stage { CALL, MEET, INSPECT, TEST, SWAP, ANALYZE, FETCH, REPLACE, VERIFY, TELL, REPORT, DONE }
+## One stage per entry in STEPS, in the same order. Saves written before the
+## CMD stage existed (save version 1) are moved up one from INSPECT on.
+enum Stage { CALL, MEET, CMD, INSPECT, TEST, SWAP, ANALYZE, FETCH, REPLACE, VERIFY, TELL, REPORT, DONE }
+const SAVE_VERSION := 2
+## The Command Prompt check's question, asked when the player stands up.
+const DIAGNOSE_TITLE := "สรุปผลการตรวจที่เครื่อง"
+const DIAGNOSE_BODY := "จากผลของคำสั่ง [b]ipconfig[/b] และ [b]Device Manager[/b] ปัญหาน่าจะอยู่ที่ใด?"
 
 var stage := Stage.CALL
 var elapsed_sec := 0.0
@@ -266,14 +277,19 @@ func _ready() -> void:
 	if manager:
 		station = manager.find_host(HOST)
 		swap_station = manager.find_host(SWAP_HOST)
-		# The broken NIC: no link. The empty desk 3 has no cable yet.
+		# The broken NIC: no link, and Windows does not see the card at all.
+		# The empty desk 3 has no cable yet.
 		if station:
 			station.network_connected = false
+			station.nic_detected = false
 		if swap_station:
 			swap_station.network_connected = false
 		var desktop := manager.desktop
 		desktop.desktop_ready.connect(_on_desktop_ready)
 		desktop.visibility_changed.connect(_refresh_marker)
+		desktop.visibility_changed.connect(_on_desktop_visibility)
+		desktop.command_run.connect(_on_command_run)
+		desktop.app_opened.connect(_on_app_opened)
 		desktop.ping_done.connect(_on_ping_done)
 		desktop.page_opened.connect(_on_page_opened)
 	var items := world.get_node_or_null("MapVisual/" + DESK_1_ITEMS) as Node3D
@@ -396,13 +412,20 @@ func _show_steps() -> void:
 			hint = "โทรศัพท์บนโต๊ะทำงานของคุณในห้อง IT Support กำลังดัง มองที่โทรศัพท์แล้วกด E"
 		Stage.MEET:
 			hint = "ห้องพักครู โต๊ะของครูสาวอยู่หลังฉากกั้นยาว กด E ที่ครูสาว"
+		Stage.CMD:
+			if state.cmd_checked():
+				hint = "ตรวจครบแล้ว ลุกจากเครื่อง (Esc) เพื่อสรุปผล"
+			else:
+				var left := PackedStringArray()
+				if not saw_screen:
+					left.append("นั่งที่คอมพิวเตอร์ของครูสาว (E)")
+				if not state.checked_ipconfig:
+					left.append("Command Prompt: ดูการ์ดเครือข่ายด้วย ipconfig")
+				if not state.checked_device_manager:
+					left.append("เปิด Device Manager (คำสั่ง devmgmt.msc)")
+				hint = " • ".join(left)
 		Stage.INSPECT:
-			var left := PackedStringArray()
-			if not saw_screen:
-				left.append("นั่งที่คอมพิวเตอร์ (E) ดูสัญลักษณ์เครือข่าย")
-			if not saw_port:
-				left.append("ดูไฟพอร์ตการ์ดเครือข่ายด้านหลังเครื่อง (E ที่ตัวเครื่อง)")
-			hint = " • ".join(left)
+			hint = "ยืนยันที่ตัวเครื่อง: ดูไฟพอร์ตการ์ดเครือข่ายด้านหลัง (E ที่ตัวเครื่อง)"
 		Stage.TEST:
 			hint = "กด E ที่ตัวเครื่อง แล้วเลือกเครื่องมือตรวจสาย"
 		Stage.SWAP:
@@ -438,8 +461,10 @@ func _refresh_marker() -> void:
 		Stage.MEET, Stage.TELL:
 			if teacher:
 				marker.point_at(teacher, 1.75 if teacher.seated else 2.1)
+		Stage.CMD:
+			marker.point_at_position(station.global_position, 0.4)
 		Stage.INSPECT:
-			marker.point_at_position(station.global_position if not saw_screen else TOWER_1 + Vector3(0, 0.4, 0), 0.4)
+			marker.point_at_position(TOWER_1 + Vector3(0, 0.4, 0), 0.4)
 		Stage.TEST, Stage.REPLACE:
 			marker.point_at_position(TOWER_1 + Vector3(0, 0.4, 0), 0.4)
 		Stage.SWAP:
@@ -474,7 +499,7 @@ func _on_teacher_talked(player: Node) -> void:
 	match stage:
 		Stage.MEET:
 			await _say(player, teacher, PackedStringArray(MEET))
-			_enter(Stage.INSPECT)
+			_enter(Stage.CMD)
 			_teacher_step_aside()
 		Stage.TELL:
 			await _say(player, teacher, PackedStringArray(TELL))
@@ -523,10 +548,62 @@ func _teacher_sit_back() -> void:
 
 func _on_desktop_ready() -> void:
 	var host := manager.desktop.station.hostname if manager.desktop.station else ""
-	if host == HOST and stage == Stage.INSPECT and not saw_screen:
+	if host == HOST and stage == Stage.CMD and not saw_screen:
 		saw_screen = true
 		hud.show_toast("สัญลักษณ์เครือข่ายแสดง LAN ✗ — เครื่องไม่ได้เชื่อมต่อเครือข่าย", 4.0)
-		_after_symptom()
+		_show_steps()
+
+
+func _at_her_pc() -> bool:
+	return manager != null and manager.desktop.station == station
+
+
+## The Command Prompt check: ipconfig at her PC (any form, e.g. /all).
+func _on_command_run(line: String) -> void:
+	if stage != Stage.CMD or not _at_her_pc() or state.checked_ipconfig:
+		return
+	if line.to_lower().begins_with("ipconfig"):
+		state.checked_ipconfig = true
+		_show_steps()
+
+
+func _on_app_opened(app_id: String, _app: Node) -> void:
+	if stage == Stage.CMD and app_id == "device_manager" and _at_her_pc() and not state.checked_device_manager:
+		state.checked_device_manager = true
+		_show_steps()
+
+
+## Standing up after the Command Prompt check: what did it show?
+func _on_desktop_visibility() -> void:
+	if stage == Stage.CMD and state.cmd_checked() and not manager.desktop.visible and not choice.is_open():
+		_ask_diagnose_when_up()
+
+
+## Asks once the player has stood up: ComputerManager.close_computer unlocks
+## the controls (and captures the mouse) only after the camera is back, which
+## would hide the cursor under a question opened earlier.
+func _ask_diagnose_when_up() -> void:
+	while manager.active_station != null:
+		await get_tree().process_frame
+	if stage == Stage.CMD and not choice.is_open():
+		_ask_diagnose()
+
+
+func _ask_diagnose() -> void:
+	_hold(_player_node(), true)
+	asking = "diagnose"
+	var options := []
+	for id: String in Mission04State.DIAGNOSES:
+		options.append([id, Mission04State.DIAGNOSES[id][0]])
+	options.shuffle()
+	choice.open(DIAGNOSE_TITLE, DIAGNOSE_BODY, options, false)
+
+
+## The player (the desktop is opened by the player, not through use_tower).
+func _player_node() -> Node:
+	if _player == null:
+		_player = get_parent().get_node_or_null("ITSupportPlayer")
+	return _player
 
 
 func _on_ping_done(target: String, _address: String, received: int) -> void:
@@ -592,7 +669,7 @@ func look_at_port(player: Node) -> void:
 
 
 func _after_symptom() -> void:
-	if saw_screen and saw_port and stage == Stage.INSPECT:
+	if saw_port and stage == Stage.INSPECT:
 		_enter(Stage.TEST)
 	else:
 		_refresh_spots()
@@ -939,7 +1016,7 @@ func _ask_fix() -> void:
 	for id: String in Mission04State.FIXES:
 		options.append([id, Mission04State.FIXES[id][0]])
 	options.shuffle()
-	var evidence := "[b]ผลการตรวจสอบ[/b]\n[color=#1e8a4c]✓ สาย LAN ผ่านการตรวจสอบด้วย LAN Cable Tester[/color]\n[color=#1e8a4c]✓ เมื่อนำสาย LAN เส้นเดิมไปต่อกับคอมพิวเตอร์อีกเครื่อง เครื่องนั้นใช้งานเครือข่ายได้ตามปกติ[/color]\n[color=#c0392b]✗ พอร์ตของ Network Interface Card (NIC) ในเครื่องครูสาวไม่มีไฟสถานะ[/color]"
+	var evidence := "[b]ผลการตรวจสอบ[/b]\n[color=#c0392b]✗ ipconfig ไม่แสดง Ethernet adapter และ Device Manager ไม่พบการ์ดเครือข่าย — Windows มองไม่เห็นการ์ด[/color]\n[color=#1e8a4c]✓ สาย LAN ผ่านการตรวจสอบด้วย LAN Cable Tester[/color]\n[color=#1e8a4c]✓ เมื่อนำสาย LAN เส้นเดิมไปต่อกับคอมพิวเตอร์อีกเครื่อง เครื่องนั้นใช้งานเครือข่ายได้ตามปกติ[/color]\n[color=#c0392b]✗ พอร์ตของ Network Interface Card (NIC) ในเครื่องครูสาวไม่มีไฟสถานะ[/color]"
 	choice.open("จากผลการตรวจสอบ ควรดำเนินการอย่างไรต่อไป", evidence, options, false)
 
 
@@ -947,6 +1024,17 @@ func _ask_fix() -> void:
 
 func _on_picked(id: String) -> void:
 	match asking:
+		"diagnose":
+			state.note_diagnose(id)
+			if id != Mission04State.DIAGNOSE_RIGHT:
+				choice.reject(id, String(Mission04State.DIAGNOSES[id][1]))
+				return
+			asking = ""
+			Sound.play("correct")
+			choice.close()
+			hud.show_toast("ต่อไป: ยืนยันที่ตัวเครื่อง ดูไฟพอร์ตการ์ดเครือข่ายด้านหลัง", 4.0)
+			_release(_player_node())
+			_enter(Stage.INSPECT)
 		"tool":
 			state.note_tool(id)
 			if id != Mission04State.TOOL_RIGHT:
@@ -1103,6 +1191,7 @@ func replace_nic(player: Node) -> void:
 	await _wait_click(t.rest_position("Power_Button"), "กดปุ่ม Power เปิดเครื่อง")
 	await t.press_power_button()
 	t.set_power(true)
+	station.nic_detected = true
 	station.network_connected = true
 	await get_tree().create_timer(0.6, false).timeout
 	t.port.set_link(true)
@@ -1350,6 +1439,7 @@ func _replace_auto(player: Node) -> void:
 	await _camera_to(player, Transform3D(Basis.looking_at(center - eye, Vector3.UP), eye))
 	await tower.replace_nic(func(_i: int, text: String): hud.show_toast(text, Mission04Tower.STEP_TIME * 2.2))
 	has_spare = false
+	station.nic_detected = true
 	station.network_connected = true
 	await _camera_to(player, _port_view(tower))
 	hud.show_toast("ไฟสถานะของการ์ดเครือข่ายตัวใหม่ติดแล้ว", 3.0)
@@ -1369,7 +1459,7 @@ func can_save() -> bool:
 
 func save_snapshot() -> Dictionary:
 	return {
-		"stage": int(stage), "elapsed_sec": elapsed_sec, "state": LevelSave.pack(state),
+		"version": SAVE_VERSION, "stage": int(stage), "elapsed_sec": elapsed_sec, "state": LevelSave.pack(state),
 		"saw_screen": saw_screen, "saw_port": saw_port, "has_spare": has_spare,
 	}
 
@@ -1385,7 +1475,14 @@ func restore_snapshot(d: Dictionary) -> void:
 	saw_port = bool(d.get("saw_port", false))
 	has_spare = bool(d.get("has_spare", false))
 	cable_home_pending = false
-	var next := clampi(int(d.get("stage", 0)), Stage.CALL, Stage.REPORT) as Stage
+	var saved := int(d.get("stage", 0))
+	if int(d.get("version", 1)) < 2 and saved >= Stage.CMD:
+		# Saved before the Command Prompt step: INSPECT was 2, now 3, and so on.
+		# Such a player already got past the start, so the check counts as done.
+		saved += 1
+		state.checked_ipconfig = true
+		state.checked_device_manager = true
+	var next := clampi(saved, Stage.CALL, Stage.REPORT) as Stage
 	if next > Stage.CALL and phone:
 		phone.ringing = false
 	_timing = next > Stage.CALL
@@ -1396,10 +1493,14 @@ func restore_snapshot(d: Dictionary) -> void:
 			station.collision_layer = ComputerStation.COLLISION_LAYER
 	if next >= Stage.VERIFY:
 		if station:
+			station.nic_detected = true
 			station.network_connected = true
 		tower.set_power(true)
 		tower.port.set_link(true)
 	_enter(next)
+	if next == Stage.CMD and state.cmd_checked():
+		# Saved after both checks but before the question: ask it now.
+		_ask_diagnose.call_deferred()
 
 
 ## Builds the score, records it and shows the summary. Also used by tests.
@@ -1407,7 +1508,7 @@ func finish(player: Node = null) -> MissionScore:
 	_timing = false
 	score = state.mission_score(elapsed_sec, TIME_FULL_SEC, TIME_ZERO_SEC)
 	var record := GameProgress.record_attempt(LEVEL, score, {"step_times": hud.step_report(), "mistake_log": hud.mistake_report(score.mistakes),
-		"tool_first": state.tool_first, "verdict_first": state.verdict_first,
+		"diagnose_first": state.diagnose_first, "tool_first": state.tool_first, "verdict_first": state.verdict_first,
 		"swap_first": state.swap_first, "fix_choices": Array(state.fix_choices),
 		"part_first": state.part_first, "ping_target": state.ping_target})
 	_enter(Stage.DONE)
@@ -1418,6 +1519,7 @@ func finish(player: Node = null) -> MissionScore:
 	var tries := state.fix_choices.find(Mission04State.FIX_RIGHT) + 1
 	summary.show_result(SUMMARY_TITLE, score, record, next_available, [
 		["วิเคราะห์ถูก (เปลี่ยน NIC)", "เลือกถูกในครั้งที่ %d" % tries],
+		["สรุปผล ipconfig / Device Manager", "ถูก (ตัวการ์ด ไม่ใช่ Driver)" if state.diagnose_first == Mission04State.DIAGNOSE_RIGHT else "ผิดในครั้งแรก"],
 		["เลือกเครื่องมือตรวจสาย", "ถูกตั้งแต่ครั้งแรก" if state.tool_first == Mission04State.TOOL_RIGHT else "ผิดในครั้งแรก"],
 		["อ่านผล LAN Cable Tester", "ถูก" if state.verdict_first == Mission04State.VERDICT_RIGHT else "ผิดในครั้งแรก"],
 		["สรุปผลการสลับสาย", "ถูก" if state.swap_first == Mission04State.SWAP_RIGHT else "ผิดในครั้งแรก"],
