@@ -81,6 +81,7 @@ var _mail_selected := -1
 ## Address the browser opens first.
 const HOME_URL := "www.college.ac.th"
 const COLLEGE_BROWSER := preload("res://scripts/computer/college_browser.gd")
+const WEB_PAGES := preload("res://scripts/computer/web_pages.gd")
 ## Command Prompt text: Cascadia Mono (OFL), the Windows Terminal font; Thai
 ## falls back to Sarabun (set in the font's import settings).
 const CMD_FONT := preload("res://assets/fonts/CascadiaMono-Regular.woff2")
@@ -111,6 +112,9 @@ func power_on(target: ComputerStation) -> void:
 	visible = true
 	_close_all_windows()
 	_start_menu.visible = false
+	# Recommended belongs to this computer.
+	_start_recent.clear()
+	_refresh_recommended()
 	_desktop.visible = false
 	_boot.visible = true
 	is_booting = true
@@ -138,6 +142,7 @@ func power_off() -> void:
 		_tween.kill()
 	is_booting = false
 	_close_all_windows()
+	_close_popup_menu()
 	visible = false
 
 
@@ -376,6 +381,27 @@ func _build_taskbar() -> void:
 	_clock.custom_minimum_size.x = 72
 	tray.add_child(_clock)
 
+	_build_start_menu()
+
+
+# ---------------------------------------------------------------- Start menu
+
+## The Start menu laid out as Windows 11's: the search box, the "Pinned"
+## apps as tiles (All apps for the A–Z list), "Recommended" (what was opened
+## from Start on this computer), and the user with the power button below.
+const START_USER := "User"
+const START_EMPTY := "To show your recent files and new apps, turn them on in Settings."
+var _start_heading: Label
+var _start_all_button: Button
+var _start_pinned: GridContainer
+var _start_all_apps: ScrollContainer
+var _start_all_list: VBoxContainer
+var _start_recommended: VBoxContainer
+var _start_rec_list: Container
+var _start_recent: Array[Button] = []
+
+
+func _build_start_menu() -> void:
 	_start_menu = PanelContainer.new()
 	_start_menu.name = "StartMenu"
 	_start_menu.anchor_left = 0.5
@@ -383,46 +409,297 @@ func _build_taskbar() -> void:
 	_start_menu.anchor_top = 1.0
 	_start_menu.anchor_bottom = 1.0
 	_start_menu.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_start_menu.offset_left = -180.0
-	_start_menu.offset_top = -400.0
-	_start_menu.offset_right = 180.0
+	_start_menu.offset_left = -320.0
+	_start_menu.offset_top = -560.0
+	_start_menu.offset_right = 320.0
 	_start_menu.offset_bottom = -58.0
-	var menu_style := _flat(Color("edf5fffa"), 14)
-	menu_style.content_margin_left = 18
-	menu_style.content_margin_right = 18
-	menu_style.content_margin_top = 16
-	menu_style.content_margin_bottom = 16
-	menu_style.shadow_color = Color("04102a55")
-	menu_style.shadow_size = 10
-	_start_menu.add_theme_stylebox_override("panel", menu_style)
+	var style := _flat(Color("f3f5f9f7"), 10)
+	style.border_color = Color(0, 0, 0, 0.12)
+	style.set_border_width_all(1)
+	style.shadow_color = Color("04102a55")
+	style.shadow_size = 14
+	style.content_margin_left = 0
+	style.content_margin_right = 0
+	style.content_margin_top = 0
+	style.content_margin_bottom = 0
+	_start_menu.add_theme_stylebox_override("panel", style)
 	_start_menu.visible = false
+	# Each time it opens it starts on Pinned, as Windows does.
+	_start_menu.visibility_changed.connect(func():
+		if not _start_menu.visible:
+			_show_all_apps(false))
 	_desktop.add_child(_start_menu)
-	var menu := VBoxContainer.new()
-	_start_menu.add_child(menu)
-	menu.add_theme_constant_override("separation", 6)
-	menu.add_child(_label(OS_NAME, 20, COLOR_TEXT))
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 0)
+	_start_menu.add_child(column)
+	var body := MarginContainer.new()
+	body.add_theme_constant_override("margin_left", 32)
+	body.add_theme_constant_override("margin_right", 32)
+	body.add_theme_constant_override("margin_top", 22)
+	body.add_theme_constant_override("margin_bottom", 18)
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL # the footer stays at the bottom
+	column.add_child(body)
+	var main := VBoxContainer.new()
+	main.add_theme_constant_override("separation", 14)
+	body.add_child(main)
+
+	# The search box: a white pill with the magnifier.
+	var search_box := PanelContainer.new()
+	var pill := _flat(Color.WHITE, 17)
+	pill.border_color = Color(0, 0, 0, 0.1)
+	pill.set_border_width_all(1)
+	pill.border_width_bottom = 2
+	pill.content_margin_left = 14
+	pill.content_margin_right = 14
+	pill.content_margin_top = 1
+	pill.content_margin_bottom = 1
+	search_box.add_theme_stylebox_override("panel", pill)
+	main.add_child(search_box)
+	var search_row := HBoxContainer.new()
+	search_row.add_theme_constant_override("separation", 8)
+	search_box.add_child(search_row)
+	search_row.add_child(_icon_view("search", 16))
 	_search = LineEdit.new()
 	_search.name = "ProgramSearch"
-	_search.placeholder_text = "ค้นหาโปรแกรม"
-	_search.custom_minimum_size.y = 36
-	_search.add_theme_stylebox_override("normal", _flat(Color.WHITE, 8))
+	_search.placeholder_text = "Search for apps, settings, and documents"
+	_search.custom_minimum_size.y = 34
+	_search.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_search.add_theme_font_size_override("font_size", 14)
+	_search.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+	_search.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	_search.add_theme_color_override("font_color", COLOR_TEXT)
-	_search.add_theme_color_override("font_placeholder_color", Color("53667e"))
+	_search.add_theme_color_override("font_placeholder_color", Color("6b7685"))
 	_search.text_changed.connect(_filter_menu)
-	menu.add_child(_search)
-	for item in [["This PC", _open_this_pc], ["Network", _open_network], ["Command Prompt", _open_cmd]]:
-		var entry := _menu_button(item[0], item[1])
-		_menu_entries.append(entry)
-		menu.add_child(entry)
-	for item in [["netplan_edu", "NetPlan EDU", open_netplan_edu], ["windows_security", "Windows Security", open_windows_security], ["teamviewer", "TeamViewer", open_teamviewer], ["browser", "Web Browser", open_browser], ["mail", "Mail", open_mail]]:
-		var app_button := _menu_button(item[1], item[2])
-		_app_menu_buttons[item[0]] = app_button
-		app_button.set_meta("app_id", item[0])
-		_menu_entries.append(app_button)
-		menu.add_child(app_button)
-	menu.add_child(HSeparator.new())
-	menu.add_child(_menu_button("ปิดเครื่อง (Shut down)", request_shutdown))
+	search_row.add_child(_search)
 
+	# "Pinned" and the All apps button on its right.
+	var head := HBoxContainer.new()
+	main.add_child(head)
+	_start_heading = _label("Pinned", 15, COLOR_TEXT)
+	_start_heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_start_heading.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	head.add_child(_start_heading)
+	_start_all_button = _start_small_button("All apps  ›")
+	_start_all_button.name = "AllAppsButton"
+	_start_all_button.pressed.connect(func(): _show_all_apps(not _start_all_apps.visible))
+	head.add_child(_start_all_button)
+
+	_start_pinned = GridContainer.new()
+	_start_pinned.name = "PinnedApps"
+	_start_pinned.columns = 6
+	_start_pinned.add_theme_constant_override("h_separation", 4)
+	_start_pinned.add_theme_constant_override("v_separation", 6)
+	_start_pinned.custom_minimum_size.y = 176
+	main.add_child(_start_pinned)
+	for item in [["this_pc", "This PC", _open_this_pc], ["network", "Network", _open_network], ["cmd", "Command Prompt", _open_cmd], ["dm_system", "Device Manager", open_device_manager]]:
+		var tile := _start_tile(item[0], item[1], item[2])
+		_menu_entries.append(tile)
+		_start_pinned.add_child(tile)
+	for item in [["netplan_edu", "NetPlan EDU", open_netplan_edu], ["windows_security", "Windows Security", open_windows_security], ["teamviewer", "TeamViewer", open_teamviewer], ["browser", "Web Browser", open_browser], ["mail", "Mail", open_mail]]:
+		var tile := _start_tile(item[0], item[1], item[2])
+		tile.set_meta("app_id", item[0])
+		_app_menu_buttons[item[0]] = tile
+		_menu_entries.append(tile)
+		_start_pinned.add_child(tile)
+
+	_start_all_apps = ScrollContainer.new()
+	_start_all_apps.name = "AllApps"
+	_start_all_apps.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_start_all_apps.custom_minimum_size.y = 300
+	_start_all_apps.visible = false
+	main.add_child(_start_all_apps)
+	_start_all_list = VBoxContainer.new()
+	_start_all_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_start_all_list.add_theme_constant_override("separation", 2)
+	_start_all_apps.add_child(_start_all_list)
+
+	_start_recommended = VBoxContainer.new()
+	_start_recommended.name = "Recommended"
+	_start_recommended.add_theme_constant_override("separation", 10)
+	_start_recommended.custom_minimum_size.y = 110
+	main.add_child(_start_recommended)
+	_start_recommended.add_child(_label("Recommended", 15, COLOR_TEXT))
+	_start_rec_list = GridContainer.new()
+	(_start_rec_list as GridContainer).columns = 2
+	_start_rec_list.add_theme_constant_override("h_separation", 8)
+	_start_rec_list.add_theme_constant_override("v_separation", 4)
+	_start_recommended.add_child(_start_rec_list)
+	_refresh_recommended()
+
+	# The user on the left, the power button on the right.
+	var foot := PanelContainer.new()
+	var foot_style := _flat(Color(0, 0, 0, 0.035))
+	foot_style.border_color = Color(0, 0, 0, 0.08)
+	foot_style.border_width_top = 1
+	foot_style.corner_radius_bottom_left = 10
+	foot_style.corner_radius_bottom_right = 10
+	foot_style.content_margin_left = 44
+	foot_style.content_margin_right = 44
+	foot_style.content_margin_top = 10
+	foot_style.content_margin_bottom = 10
+	foot.add_theme_stylebox_override("panel", foot_style)
+	column.add_child(foot)
+	var foot_row := HBoxContainer.new()
+	foot_row.add_theme_constant_override("separation", 10)
+	foot.add_child(foot_row)
+	foot_row.add_child(_icon_view("user", 30))
+	var user := _label(START_USER, 14, COLOR_TEXT)
+	user.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	user.size_flags_vertical = Control.SIZE_FILL
+	user.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	foot_row.add_child(user)
+	var power := _dm_tool("power", "Power", Callable())
+	power.name = "PowerButton"
+	power.disabled = false
+	power.modulate.a = 1.0
+	power.custom_minimum_size = Vector2(36, 36)
+	power.add_theme_constant_override("icon_max_width", 20)
+	power.pressed.connect(func(): _popup_menu(power, [["Sleep", null], ["Shut down", func():
+		_start_menu.visible = false
+		request_shutdown()], ["Restart", null]], "above"))
+	foot_row.add_child(power)
+
+
+## A pinned app: its icon, its name under it (wrapped), from the top.
+func _start_tile(icon_id: String, text: String, action: Callable) -> Button:
+	var b := Button.new()
+	b.name = "Pinned_" + text.replace(" ", "_")
+	b.tooltip_text = text
+	b.custom_minimum_size = Vector2(90, 84)
+	b.focus_mode = Control.FOCUS_NONE
+	var looks := {"normal": Color(1, 1, 1, 0), "hover": Color(1, 1, 1, 0.75), "pressed": Color(1, 1, 1, 0.5)}
+	for state: String in looks:
+		var s := _flat(looks[state], 6)
+		if state != "normal":
+			s.border_color = Color(0, 0, 0, 0.06)
+			s.set_border_width_all(1)
+		b.add_theme_stylebox_override(state, s)
+	var box := VBoxContainer.new()
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	box.offset_top = 10
+	box.offset_left = 2
+	box.offset_right = -2
+	box.add_theme_constant_override("separation", 6)
+	b.add_child(box)
+	var icon := _icon_view(icon_id, 34)
+	icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	box.add_child(icon)
+	var label := _label(text, 12, COLOR_TEXT)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(label)
+	b.set_meta("name", text)
+	b.set_meta("icon", icon_id)
+	b.set_meta("open", action)
+	b.pressed.connect(_start_launch.bind(b))
+	return b
+
+
+func _start_small_button(text: String) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_size_override("font_size", 12)
+	for state in ["font_color", "font_hover_color", "font_pressed_color"]:
+		b.add_theme_color_override(state, COLOR_TEXT)
+	var looks := {"normal": Color(1, 1, 1, 0.85), "hover": Color.WHITE, "pressed": Color(1, 1, 1, 0.6)}
+	for state: String in looks:
+		var s := _flat(looks[state], 4)
+		s.border_color = Color(0, 0, 0, 0.1)
+		s.set_border_width_all(1)
+		s.content_margin_left = 10
+		s.content_margin_right = 10
+		s.content_margin_top = 3
+		s.content_margin_bottom = 3
+		b.add_theme_stylebox_override(state, s)
+	return b
+
+
+## Opens what a Start entry stands for and puts it first under Recommended.
+func _start_launch(tile: Button) -> void:
+	_start_menu.visible = false
+	_start_recent.erase(tile)
+	_start_recent.push_front(tile)
+	if _start_recent.size() > 4:
+		_start_recent.resize(4)
+	_refresh_recommended()
+	(tile.get_meta("open") as Callable).call()
+
+
+func _refresh_recommended() -> void:
+	for child in _start_rec_list.get_children():
+		_start_rec_list.remove_child(child)
+		child.queue_free()
+	if _start_recent.is_empty():
+		var empty := _label(START_EMPTY, 13, Color("5b6676"))
+		empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		empty.custom_minimum_size.x = 560
+		_start_rec_list.add_child(empty)
+		return
+	for tile in _start_recent:
+		_start_rec_list.add_child(_start_row(tile, "Recently opened"))
+
+
+## One line of a list (Recommended, All apps): icon, name, optional note.
+func _start_row(tile: Button, note: String) -> Button:
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(272, 44 if note != "" else 36)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+	b.add_theme_stylebox_override("hover", _flat(Color(1, 1, 1, 0.75), 6))
+	b.add_theme_stylebox_override("pressed", _flat(Color(1, 1, 1, 0.5), 6))
+	b.pressed.connect(_start_launch.bind(tile))
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	row.offset_left = 10
+	row.add_theme_constant_override("separation", 12)
+	b.add_child(row)
+	row.add_child(_icon_view(String(tile.get_meta("icon")), 26 if note != "" else 22))
+	var words := VBoxContainer.new()
+	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	words.alignment = BoxContainer.ALIGNMENT_CENTER
+	words.add_theme_constant_override("separation", -2)
+	row.add_child(words)
+	words.add_child(_label(String(tile.get_meta("name")), 13, COLOR_TEXT))
+	if note != "":
+		words.add_child(_label(note, 11, Color("5b6676")))
+	return b
+
+
+## Switches between Pinned (with Recommended) and the A–Z list of every app
+## on this computer, grouped under its first letter as in Windows.
+func _show_all_apps(on: bool) -> void:
+	if _start_all_apps == null:
+		return
+	_start_all_apps.visible = on
+	_start_pinned.visible = not on
+	_start_recommended.visible = not on and _search.text.strip_edges() == ""
+	_start_heading.text = "All apps" if on else "Pinned"
+	_start_all_button.text = "‹  Back" if on else "All apps  ›"
+	if on:
+		for child in _start_all_list.get_children():
+			_start_all_list.remove_child(child)
+			child.queue_free()
+		var tiles: Array[Button] = []
+		for tile in _menu_entries:
+			var id := str(tile.get_meta("app_id", ""))
+			if id == "" or (station != null and station.has_app(id)):
+				tiles.append(tile)
+		tiles.sort_custom(func(a: Button, b: Button): return String(a.get_meta("name")).to_lower() < String(b.get_meta("name")).to_lower())
+		var letter := ""
+		for tile in tiles:
+			var first := String(tile.get_meta("name")).substr(0, 1).to_upper()
+			if first != letter:
+				letter = first
+				var mark := _label(letter, 13, Color("0067c0"))
+				mark.custom_minimum_size = Vector2(0, 26)
+				mark.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+				_start_all_list.add_child(mark)
+			_start_all_list.add_child(_start_row(tile, ""))
+	call_deferred("_fit_start_menu")
 
 func _desktop_icon(id: String, title: String, action: Callable) -> Control:
 	var button := Button.new()
@@ -485,11 +762,22 @@ func _filter_menu(query: String) -> void:
 		# An empty search shows everything: in Godot 4.7 "abc".contains("") is
 		# false, which left the Start menu empty until something was typed
 		# (found by validate_desktop_apps.gd, 2026-11-18).
-		entry.visible = installed and (wanted == "" or GameLocale.text(entry.text).to_lower().contains(wanted))
+		entry.visible = installed and (wanted == "" or GameLocale.text(String(entry.get_meta("name", entry.text))).to_lower().contains(wanted))
+	# Searching shows the matching apps only (no All apps list, no Recommended).
+	if _start_all_apps and _start_all_apps.visible and wanted != "":
+		_show_all_apps(false)
+	if _start_recommended:
+		_start_recommended.visible = wanted == "" and not _start_all_apps.visible
+		_start_heading.text = "Best match" if wanted != "" else ("All apps" if _start_all_apps.visible else "Pinned")
+		_start_all_button.visible = wanted == ""
 	call_deferred("_fit_start_menu")
 
+## The menu keeps its full height (as Windows does) while a search hides tiles.
+var _start_height := 200.0
+
 func _fit_start_menu() -> void:
-	_start_menu.offset_top = -58.0 - maxf(200.0, _start_menu.get_combined_minimum_size().y)
+	_start_height = maxf(_start_height, _start_menu.get_combined_minimum_size().y)
+	_start_menu.offset_top = -58.0 - _start_height
 
 func _taskbar_action(id: String, action: Callable) -> void:
 	_start_menu.hide()
@@ -503,22 +791,6 @@ func _taskbar_action(id: String, action: Callable) -> void:
 func _update_taskbar() -> void:
 	for id: String in _taskbar_buttons:
 		_taskbar_buttons[id].get_node("Running").visible = _windows.has(id)
-
-
-func _menu_button(text: String, action: Callable) -> Button:
-	var b := Button.new()
-	b.text = text
-	b.flat = true
-	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	b.custom_minimum_size = Vector2(250, 36)
-	b.add_theme_color_override("font_color", COLOR_TEXT)
-	b.add_theme_color_override("font_hover_color", COLOR_TEXT)
-	b.add_theme_color_override("font_pressed_color", COLOR_TEXT)
-	b.add_theme_stylebox_override("hover", _flat(Color("ffffffaa"), 6))
-	b.pressed.connect(func():
-		_start_menu.visible = false
-		action.call())
-	return b
 
 
 func _label(text: String, size: int, color: Color) -> Label:
@@ -597,6 +869,7 @@ func _open_window(id: String, title: String, size: Vector2, build_content: Calla
 	var title_row := HBoxContainer.new()
 	title_bar.add_child(title_row)
 	var title_label := _label(title, 16, Color.WHITE)
+	title_label.name = "WindowTitle"
 	title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	title_row.add_child(title_label)
@@ -632,6 +905,9 @@ func _close_window(id: String, quiet: bool = false) -> void:
 		_mail_pane = null
 	if id == "teamviewer":
 		_teamviewer = null
+	if id == "device_manager":
+		_close_popup_menu()
+		_dm_selected = null
 	if id == "cmd":
 		_cmd_output = null
 		_cmd_input = null
@@ -667,13 +943,16 @@ func _open_this_pc() -> void:
 func _open_network() -> void:
 	_open_window("network", "Network Settings — Ethernet", Vector2(480, 320), func(body):
 		var ok := station.network_connected
+		var status := "เชื่อมต่อแล้ว (1.0 Gbps)" if ok else "ไม่ได้เสียบสาย LAN"
+		if not station.nic_detected:
+			status = "ไม่พบการ์ดเครือข่าย (Network adapter)"
 		_info_rows(body, [
-			["สถานะ", "เชื่อมต่อแล้ว (1.0 Gbps)" if ok else "ไม่ได้เสียบสาย LAN"],
+			["สถานะ", status],
 			["IPv4 Address", station.ip_address if ok else "-"],
 			["Subnet Mask", station.subnet_mask if ok else "-"],
 			["Default Gateway", station.gateway if ok else "-"],
 			["DNS Server", station.dns_server if ok else "-"],
-			["MAC Address", station.mac_address],
+			["MAC Address", station.mac_address if station.nic_detected else "-"],
 		])
 		if command_guard.is_valid():
 			# Mission 3: an edit button that the mission refuses (and scores).
@@ -692,6 +971,631 @@ func _open_network() -> void:
 			notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			column.add_child(notice)
 			edit.pressed.connect(func(): notice.text = String(command_guard.call("network_edit", PackedStringArray()))))
+
+
+# ---------------------------------------------------------------- Device Manager
+
+## The device list of every computer, grouped as in Windows' Device Manager:
+## [category, icon, [[device, manufacturer, location, (copies)], ...]].
+## "Network adapters" is added from the station (its card, or nothing when
+## Windows cannot see the card: Mission 4). Generic names, no real models.
+const DEVICE_TREE := [
+	["Audio inputs and outputs", "dm_audio", [
+		["Microphone (High Definition Audio Device)", "Microsoft", "High Definition Audio Device"],
+		["Speakers (High Definition Audio Device)", "Microsoft", "High Definition Audio Device"]]],
+	["Computer", "dm_computer", [["ACPI x64-based PC", "(Standard computers)", "Unknown"]]],
+	["Disk drives", "dm_disk", [["NVMe SSD 256GB", "(Standard disk drives)", "Bus Number 0, Target Id 0, LUN 0"]]],
+	["Display adapters", "dm_display", [["Intel(R) UHD Graphics 730", "Intel Corporation", "PCI bus 0, device 2, function 0"]]],
+	["Firmware", "dm_firmware", [["System Firmware", "(Standard system devices)", "Unknown"]]],
+	["Human Interface Devices", "dm_hid", [["USB Input Device", "(Standard system devices)", "Port_#0003.Hub_#0001"]]],
+	["Keyboards", "dm_keyboard", [["HID Keyboard Device", "(Standard keyboards)", "on USB Input Device"]]],
+	["Mice and other pointing devices", "dm_mouse", [["HID-compliant mouse", "Microsoft", "on USB Input Device"]]],
+	["Monitors", "dm_monitor", [["Generic PnP Monitor", "(Standard monitor types)", "on Intel(R) UHD Graphics 730"]]],
+	["Print queues", "dm_printer", [["Microsoft Print to PDF", "Microsoft", "Unknown"]]],
+	# One row per logical processor, as Windows lists them (6 cores, 12 threads).
+	["Processors", "dm_cpu", [["12th Gen Intel(R) Core(TM) i5-12400", "Intel", "Unknown", 12]]],
+	["Security devices", "dm_security", [["Trusted Platform Module 2.0", "(Standard)", "Unknown"]]],
+	["Software devices", "dm_software", [["Microsoft Radio Device Enumeration Bus", "Microsoft", "Unknown"]]],
+	["Sound, video and game controllers", "dm_sound", [["High Definition Audio Device", "Microsoft", "Internal High Definition Audio Bus"]]],
+	["Storage controllers", "dm_storage", [["Standard NVM Express Controller", "Standard NVM Express Controller", "PCI bus 1, device 0, function 0"]]],
+	["System devices", "dm_system", [
+		["High precision event timer", "(Standard system devices)", "Unknown"],
+		["PCI Express Root Port", "(Standard system devices)", "PCI bus 0, device 28, function 0"],
+		["System timer", "(Standard system devices)", "Unknown"]]],
+	["Universal Serial Bus controllers", "dm_usb", [
+		["USB Root Hub (USB 3.0)", "(Standard USB HUBs)", "Unknown"],
+		["USB xHCI Compliant Host Controller", "Generic USB xHCI Host Controller", "PCI bus 0, device 20, function 0"]]],
+]
+const DEVICE_OK := "This device is working properly."
+const DM_HOVER := Color("e5f3ff")
+const DM_SELECTED := Color("cce8ff")
+const DM_SELECTED_BORDER := Color("99d1ff")
+const DM_LINE := Color("dadada")
+const DM_GREY := Color(0.36, 0.38, 0.42)
+
+var _dm_list: VBoxContainer
+var _dm_selected: Button
+var _popup_layer: Control
+
+
+## The categories shown on `station`, in Windows' alphabetical order.
+func device_tree() -> Array:
+	var tree := DEVICE_TREE.duplicate(true)
+	if station.nic_detected:
+		var maker := station.nic_description.get_slice(" ", 0)
+		tree.append(["Network adapters", "dm_network", [[station.nic_description, maker, "PCI bus 2, device 0, function 0"]]])
+	tree.sort_custom(func(a: Array, b: Array): return String(a[0]) < String(b[0]))
+	return tree
+
+
+## Opens Device Manager (devmgmt.msc in the Command Prompt, or the Start
+## menu), laid out as Windows does: menu bar, toolbar, the device tree under
+## the computer's name, a status bar. Click a category to unfold it; double-
+## click a device (or select it and press Properties) to see its Properties.
+func open_device_manager() -> void:
+	var window := _open_window("device_manager", "Device Manager", Vector2(560, 500), func(body: MarginContainer):
+		for side in ["left", "right", "top", "bottom"]:
+			body.add_theme_constant_override("margin_" + side, 0)
+		var column := VBoxContainer.new()
+		column.add_theme_constant_override("separation", 0)
+		body.add_child(column)
+
+		var menus := HBoxContainer.new()
+		menus.add_theme_constant_override("separation", 0)
+		column.add_child(_dm_strip(menus, Color.WHITE, 2))
+		var file := _dm_menu_button("File")
+		file.pressed.connect(func(): _popup_menu(file, [["Exit", func(): _close_window("device_manager")]]))
+		menus.add_child(file)
+		var action := _dm_menu_button("Action")
+		action.pressed.connect(func(): _popup_menu(action, _dm_action_items()))
+		menus.add_child(action)
+		var view := _dm_menu_button("View")
+		view.pressed.connect(func(): _popup_menu(view, [["✓  Devices by type", Callable()], ["     Devices by connection", null], ["     Resources by type", null], ["-"], ["     Show hidden devices", null]]))
+		menus.add_child(view)
+		var help := _dm_menu_button("Help")
+		help.pressed.connect(func(): _popup_menu(help, [["Help Topics", null], ["About Microsoft Management Console...", null]]))
+		menus.add_child(help)
+
+		var tools := HBoxContainer.new()
+		tools.add_theme_constant_override("separation", 1)
+		column.add_child(_dm_strip(tools, Color.WHITE, 3))
+		tools.add_child(_dm_tool("dm_back", "Back", Callable()))
+		tools.add_child(_dm_tool("dm_forward", "Forward", Callable()))
+		tools.add_child(_dm_tool_gap())
+		tools.add_child(_dm_tool("dm_console", "Show/Hide Console Tree", Callable()))
+		tools.add_child(_dm_tool("dm_props", "Properties", _dm_open_selected))
+		tools.add_child(_dm_tool("dm_help", "Help", Callable()))
+		tools.add_child(_dm_tool_gap())
+		tools.add_child(_dm_tool("dm_scan", "Scan for hardware changes", _dm_scan))
+		tools.add_child(_dm_tool_gap())
+		tools.add_child(_dm_tool("dm_update", "Update Driver Software...", Callable()))
+		tools.add_child(_dm_tool("dm_disable", "Disable device", Callable()))
+		tools.add_child(_dm_tool("dm_uninstall", "Uninstall device", Callable()))
+
+		var scroll := ScrollContainer.new()
+		scroll.name = "DeviceScroll"
+		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		var pane := _flat(Color.WHITE)
+		pane.border_color = DM_LINE
+		pane.border_width_top = 1
+		pane.border_width_bottom = 1
+		pane.content_margin_left = 2
+		pane.content_margin_right = 2
+		pane.content_margin_top = 3
+		pane.content_margin_bottom = 3
+		scroll.add_theme_stylebox_override("panel", pane)
+		column.add_child(scroll)
+		_dm_list = VBoxContainer.new()
+		_dm_list.name = "DeviceTree"
+		_dm_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_dm_list.add_theme_constant_override("separation", 0)
+		scroll.add_child(_dm_list)
+
+		var status := PanelContainer.new()
+		status.custom_minimum_size.y = 22
+		var status_style := _flat(Color("f0f0f0"))
+		status_style.corner_radius_bottom_left = 6
+		status_style.corner_radius_bottom_right = 6
+		status.add_theme_stylebox_override("panel", status_style)
+		column.add_child(status)
+		_dm_fill()
+	)
+	app_opened.emit("device_manager", window)
+
+
+## (Re)builds the tree: the computer unfolded, every category folded.
+func _dm_fill() -> void:
+	for child in _dm_list.get_children():
+		_dm_list.remove_child(child)
+		child.queue_free()
+	_dm_selected = null
+	var all := VBoxContainer.new()
+	all.add_theme_constant_override("separation", 0)
+	var root_chevron := _icon_view("dm_chev_down", 11)
+	var root := _dm_row(station.hostname, "dm_root", 0, root_chevron)
+	root.name = "DeviceRoot"
+	root.pressed.connect(func():
+		_dm_select(root)
+		all.visible = not all.visible
+		root_chevron.texture = DesktopArt.icon("dm_chev_down" if all.visible else "dm_chev_right"))
+	_dm_list.add_child(root)
+	_dm_list.add_child(all)
+	for category: Array in device_tree():
+		var children := VBoxContainer.new()
+		children.add_theme_constant_override("separation", 0)
+		children.visible = false
+		var chevron := _icon_view("dm_chev_right", 11)
+		var row := _dm_row(String(category[0]), String(category[1]), 1, chevron)
+		row.name = "Category_" + String(category[0]).replace(" ", "_").replace(",", "")
+		row.pressed.connect(func():
+			_dm_select(row)
+			children.visible = not children.visible
+			chevron.texture = DesktopArt.icon("dm_chev_down" if children.visible else "dm_chev_right"))
+		all.add_child(row)
+		all.add_child(children)
+		for device: Array in category[2]:
+			var info := {"name": device[0], "type": category[0], "icon": category[1], "maker": device[1], "location": device[2]}
+			for _i in (int(device[3]) if device.size() > 3 else 1):
+				var item := _dm_row(String(device[0]), String(category[1]), 2, null)
+				item.set_meta("device", info)
+				item.pressed.connect(_dm_select.bind(item))
+				item.gui_input.connect(func(e: InputEvent):
+					if e is InputEventMouseButton and e.pressed and e.double_click and e.button_index == MOUSE_BUTTON_LEFT:
+						open_device_properties(info)
+					elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT:
+						_dm_select(item)
+						_popup_menu(item, _dm_action_items(), item.get_local_mouse_position()))
+				children.add_child(item)
+
+
+## One line of the tree: indented by `level`, a chevron (categories), an icon
+## and the text. Devices leave the chevron's room empty, as in Windows.
+func _dm_row(text: String, icon_id: String, level: int, chevron: TextureRect) -> Button:
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(0, 24)
+	b.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+	b.add_theme_stylebox_override("hover", _dm_row_style(false))
+	b.add_theme_stylebox_override("pressed", _dm_row_style(true))
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	row.offset_left = 4 + level * 20
+	row.add_theme_constant_override("separation", 5)
+	b.add_child(row)
+	var lead: Control = chevron if chevron else Control.new()
+	lead.custom_minimum_size = Vector2(11, 0)
+	lead.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(lead)
+	row.add_child(_icon_view(icon_id, 18))
+	var label := _label(text, 14, COLOR_TEXT)
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.size_flags_vertical = Control.SIZE_FILL
+	row.add_child(label)
+	return b
+
+
+func _dm_row_style(selected: bool) -> StyleBoxFlat:
+	var s := _flat(DM_SELECTED if selected else DM_HOVER)
+	s.border_color = DM_SELECTED_BORDER if selected else DM_HOVER
+	s.set_border_width_all(1)
+	return s
+
+
+func _dm_select(b: Button) -> void:
+	if is_instance_valid(_dm_selected):
+		_dm_selected.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+		_dm_selected.add_theme_stylebox_override("hover", _dm_row_style(false))
+	_dm_selected = b
+	b.add_theme_stylebox_override("normal", _dm_row_style(true))
+	b.add_theme_stylebox_override("hover", _dm_row_style(true))
+
+
+func _dm_open_selected() -> void:
+	if is_instance_valid(_dm_selected) and _dm_selected.has_meta("device"):
+		open_device_properties(_dm_selected.get_meta("device"))
+
+
+## Scan for hardware changes: looks again and finds the same devices (a dead
+## card stays missing).
+func _dm_scan() -> void:
+	_dm_fill()
+
+
+## The Action menu (and a device's right-click menu). Only what the lesson
+## needs works; the rest is greyed as on a computer the student may not change.
+func _dm_action_items() -> Array:
+	var device := is_instance_valid(_dm_selected) and _dm_selected.has_meta("device")
+	return [["Update driver", null], ["Disable device", null], ["Uninstall device", null], ["-"],
+		["Scan for hardware changes", _dm_scan], ["-"],
+		["Properties", _dm_open_selected if device else null]]
+
+
+func _dm_strip(content: Control, color: Color, pad: int) -> PanelContainer:
+	var strip := PanelContainer.new()
+	var s := _flat(color)
+	s.content_margin_left = 4
+	s.content_margin_right = 4
+	s.content_margin_top = pad
+	s.content_margin_bottom = pad
+	strip.add_theme_stylebox_override("panel", s)
+	strip.add_child(content)
+	return strip
+
+
+func _dm_menu_button(text: String) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_size_override("font_size", 14)
+	b.add_theme_color_override("font_color", COLOR_TEXT)
+	b.add_theme_color_override("font_hover_color", COLOR_TEXT)
+	b.add_theme_color_override("font_pressed_color", COLOR_TEXT)
+	var empty := _flat(Color(0, 0, 0, 0))
+	empty.content_margin_left = 9
+	empty.content_margin_right = 9
+	empty.content_margin_top = 2
+	empty.content_margin_bottom = 2
+	b.add_theme_stylebox_override("normal", empty)
+	var hover := empty.duplicate() as StyleBoxFlat
+	hover.bg_color = DM_HOVER
+	b.add_theme_stylebox_override("hover", hover)
+	b.add_theme_stylebox_override("pressed", hover)
+	b.add_theme_stylebox_override("disabled", empty)
+	return b
+
+
+## A light dialog button as in Windows; `primary` (OK) gets the blue edge.
+func _dm_dialog_button(text: String, primary: bool = false) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_size_override("font_size", 13)
+	for state in ["font_color", "font_hover_color", "font_pressed_color"]:
+		b.add_theme_color_override(state, COLOR_TEXT)
+	b.add_theme_color_override("font_disabled_color", Color(0.62, 0.64, 0.67))
+	var looks := {"normal": Color("fdfdfd"), "hover": Color("e0eef9"), "pressed": Color("cce4f7"), "disabled": Color("f5f5f5")}
+	for state: String in looks:
+		var s := _flat(looks[state], 4)
+		s.border_color = Color("0067c0") if primary and state != "disabled" else Color("c4c4c4")
+		s.set_border_width_all(1)
+		s.content_margin_left = 10
+		s.content_margin_right = 10
+		b.add_theme_stylebox_override(state, s)
+	return b
+
+
+## A toolbar button; an empty `action` draws it greyed, as Windows does for
+## what cannot be used right now.
+func _dm_tool(icon_id: String, tip: String, action: Callable) -> Button:
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.tooltip_text = tip
+	b.icon = DesktopArt.icon(icon_id)
+	b.expand_icon = true
+	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.add_theme_constant_override("icon_max_width", 18)
+	b.custom_minimum_size = Vector2(28, 26)
+	b.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+	b.add_theme_stylebox_override("disabled", StyleBoxEmpty.new())
+	b.add_theme_stylebox_override("hover", _dm_row_style(false))
+	b.add_theme_stylebox_override("pressed", _dm_row_style(true))
+	if action.is_valid():
+		b.pressed.connect(action)
+	else:
+		b.disabled = true
+		b.modulate.a = 0.35
+	return b
+
+
+func _dm_tool_gap() -> Control:
+	var gap := ColorRect.new()
+	gap.color = DM_LINE
+	gap.custom_minimum_size = Vector2(1, 20)
+	gap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var box := MarginContainer.new()
+	box.add_theme_constant_override("margin_left", 4)
+	box.add_theme_constant_override("margin_right", 4)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(gap)
+	return box
+
+
+## A drop-down menu under `anchor` (or at `at` inside it, or just above it
+## when `at` is "above"): items are [text, Callable] (a null or empty Callable
+## is greyed) or ["-"] for a line. Any click outside closes it. Used by Device
+## Manager and the Start menu's power button.
+func _popup_menu(anchor: Control, items: Array, at = null) -> void:
+	_close_popup_menu()
+	var layer := Control.new()
+	layer.name = "PopupMenu"
+	layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	layer.mouse_filter = Control.MOUSE_FILTER_STOP
+	layer.gui_input.connect(func(e: InputEvent):
+		if e is InputEventMouseButton and e.pressed:
+			_close_popup_menu())
+	# On top of the windows and the Start menu.
+	_desktop.add_child(layer)
+	_popup_layer = layer
+	var menu := PanelContainer.new()
+	var s := _flat(Color("f9f9f9"), 4)
+	s.border_color = Color("cccccc")
+	s.set_border_width_all(1)
+	s.shadow_color = Color(0, 0, 0, 0.18)
+	s.shadow_size = 6
+	s.content_margin_top = 4
+	s.content_margin_bottom = 4
+	s.content_margin_left = 4
+	s.content_margin_right = 4
+	menu.add_theme_stylebox_override("panel", s)
+	layer.add_child(menu)
+	var list := VBoxContainer.new()
+	list.add_theme_constant_override("separation", 0)
+	menu.add_child(list)
+	for item: Array in items:
+		if item[0] == "-":
+			var line := ColorRect.new()
+			line.color = Color("d6d6d6")
+			line.custom_minimum_size = Vector2(0, 1)
+			var gap := MarginContainer.new()
+			gap.add_theme_constant_override("margin_top", 3)
+			gap.add_theme_constant_override("margin_bottom", 3)
+			gap.add_child(line)
+			list.add_child(gap)
+			continue
+		var b := _dm_menu_button(String(item[0]))
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.custom_minimum_size = Vector2(210, 26)
+		var action = item[1]
+		if action is Callable and action.is_valid():
+			b.pressed.connect(func():
+				_close_popup_menu()
+				action.call())
+		elif action is Callable:
+			b.pressed.connect(_close_popup_menu) # the ticked view: already on
+		else:
+			b.disabled = true
+			b.add_theme_color_override("font_disabled_color", Color(0.6, 0.62, 0.65))
+		list.add_child(b)
+	menu.reset_size()
+	var below := Vector2(0, anchor.size.y)
+	if at is Vector2:
+		below = at
+	elif at == "above":
+		below = Vector2(anchor.size.x - menu.get_combined_minimum_size().x, -menu.get_combined_minimum_size().y - 6)
+	menu.position = anchor.global_position + below - layer.global_position
+	# Keep it on the screen, above the taskbar.
+	var room := layer.size - menu.get_combined_minimum_size() - Vector2(4, 52)
+	menu.position = Vector2(minf(menu.position.x, room.x), minf(menu.position.y, room.y))
+
+
+func _close_popup_menu() -> void:
+	if is_instance_valid(_popup_layer):
+		_popup_layer.queue_free()
+	_popup_layer = null
+
+
+## The Properties dialog of one device: the General tab (type, manufacturer,
+## location, "Device status") as in Windows, plus Driver, Details and Events.
+func open_device_properties(info: Dictionary) -> void:
+	_close_window("device_properties", true)
+	var title := "%s Properties" % info.name
+	var window := _open_window("device_properties", title, Vector2(480, 500), func(body: MarginContainer):
+		body.add_theme_constant_override("margin_top", 10)
+		var column := VBoxContainer.new()
+		column.add_theme_constant_override("separation", 0)
+		body.add_child(column)
+		var tabs := HBoxContainer.new()
+		tabs.add_theme_constant_override("separation", 0)
+		column.add_child(tabs)
+		var sheet := PanelContainer.new()
+		sheet.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		var sheet_style := _flat(Color.WHITE)
+		sheet_style.border_color = DM_LINE
+		sheet_style.set_border_width_all(1)
+		sheet_style.content_margin_left = 12
+		sheet_style.content_margin_right = 12
+		sheet_style.content_margin_top = 12
+		sheet_style.content_margin_bottom = 12
+		sheet.add_theme_stylebox_override("panel", sheet_style)
+		column.add_child(sheet)
+		var pages := {
+			"General": _dm_general_page(info),
+			"Driver": _dm_driver_page(info),
+			"Details": _dm_details_page(info),
+			"Events": _dm_events_page(info),
+		}
+		var buttons := {}
+		for tab: String in pages:
+			sheet.add_child(pages[tab])
+			var b := Button.new()
+			b.name = "Tab_" + tab
+			b.text = tab
+			b.focus_mode = Control.FOCUS_NONE
+			b.add_theme_font_size_override("font_size", 14)
+			b.add_theme_color_override("font_color", COLOR_TEXT)
+			b.add_theme_color_override("font_hover_color", COLOR_TEXT)
+			b.add_theme_color_override("font_pressed_color", COLOR_TEXT)
+			buttons[tab] = b
+			tabs.add_child(b)
+			b.pressed.connect(func():
+				for other: String in pages:
+					pages[other].visible = other == tab
+					buttons[other].add_theme_stylebox_override("normal", _dm_tab_style(other == tab))
+					buttons[other].add_theme_stylebox_override("hover", _dm_tab_style(other == tab, true))
+					buttons[other].add_theme_stylebox_override("pressed", _dm_tab_style(true)))
+		buttons["General"].pressed.emit()
+
+		var row := HBoxContainer.new()
+		row.alignment = BoxContainer.ALIGNMENT_END
+		row.add_theme_constant_override("separation", 8)
+		var gap := MarginContainer.new()
+		gap.add_theme_constant_override("margin_top", 10)
+		gap.add_child(row)
+		column.add_child(gap)
+		for text in ["OK", "Cancel"]:
+			var b := _dm_dialog_button(text, text == "OK")
+			b.custom_minimum_size = Vector2(84, 30)
+			b.pressed.connect(_close_window.bind("device_properties"))
+			row.add_child(b)
+	)
+	# A long device name must not stretch the dialog: cut the title instead.
+	for label in window.find_children("*", "Label", true, false):
+		if label.text == title:
+			label.clip_text = true
+			label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			label.custom_minimum_size.x = 1
+			break
+	# Near the top: the Driver tab is the tallest page.
+	window.position.y = minf(window.position.y, 24.0)
+	app_opened.emit("device_properties", window)
+
+
+func _dm_tab_style(active: bool, hover: bool = false) -> StyleBoxFlat:
+	var s := _flat(Color.WHITE if active else (DM_HOVER if hover else Color("f0f0f0")))
+	s.border_color = DM_LINE
+	s.border_width_left = 1
+	s.border_width_right = 1
+	s.border_width_top = 1
+	s.content_margin_left = 12
+	s.content_margin_right = 12
+	s.content_margin_top = 5 if active else 3
+	s.content_margin_bottom = 5 if active else 3
+	return s
+
+
+## The device's icon and name at the top of every tab, then a line.
+func _dm_page_head(info: Dictionary) -> VBoxContainer:
+	var page := VBoxContainer.new()
+	page.add_theme_constant_override("separation", 8)
+	page.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 14)
+	page.add_child(head)
+	head.add_child(_icon_view(String(info.icon), 32))
+	var name_label := _label(String(info.name), 15, COLOR_TEXT)
+	name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	name_label.size_flags_vertical = Control.SIZE_FILL
+	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	head.add_child(name_label)
+	var line := ColorRect.new()
+	line.color = DM_LINE
+	line.custom_minimum_size = Vector2(0, 1)
+	page.add_child(line)
+	return page
+
+
+func _dm_grid(page: Control, rows: Array) -> void:
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 18)
+	grid.add_theme_constant_override("v_separation", 6)
+	page.add_child(grid)
+	for pair: Array in rows:
+		grid.add_child(_label(String(pair[0]), 14, DM_GREY))
+		var value := _label(String(pair[1]), 14, COLOR_TEXT)
+		value.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		value.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		grid.add_child(value)
+
+
+## A white box with a thin border, as Windows' read-only text fields.
+func _dm_box(text: String, height: int) -> PanelContainer:
+	var box := PanelContainer.new()
+	box.custom_minimum_size.y = height
+	var s := _flat(Color.WHITE)
+	s.border_color = Color("bdbdbd")
+	s.set_border_width_all(1)
+	s.content_margin_left = 8
+	s.content_margin_top = 6
+	box.add_theme_stylebox_override("panel", s)
+	var label := _label(text, 14, COLOR_TEXT)
+	label.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(label)
+	return box
+
+
+func _dm_general_page(info: Dictionary) -> Control:
+	var page := _dm_page_head(info)
+	page.name = "GeneralPage"
+	_dm_grid(page, [["Device type:", info.type], ["Manufacturer:", info.maker], ["Location:", info.location]])
+	var status := VBoxContainer.new()
+	status.add_theme_constant_override("separation", 6)
+	status.add_child(_label("Device status", 14, COLOR_TEXT))
+	var box := _dm_box(DEVICE_OK, 120)
+	box.name = "DeviceStatus"
+	status.add_child(box)
+	page.add_child(status)
+	return page
+
+
+## Who made the driver: the vendor's own for the graphics and network cards,
+## Windows' built-in one for the rest.
+func _dm_driver(info: Dictionary) -> Array:
+	if info.maker == "Intel Corporation":
+		return ["Intel Corporation", "6/13/2023", "31.0.101.4502", "Microsoft Windows Hardware Compatibility Publisher"]
+	if info.type == "Network adapters":
+		return [info.maker, "8/15/2023", "10.68.815.2023", "Microsoft Windows Hardware Compatibility Publisher"]
+	return ["Microsoft", "6/21/2006", "10.0.22621.1", "Microsoft Windows"]
+
+
+func _dm_driver_page(info: Dictionary) -> Control:
+	var page := _dm_page_head(info)
+	page.name = "DriverPage"
+	var driver := _dm_driver(info)
+	_dm_grid(page, [["Driver Provider:", driver[0]], ["Driver Date:", driver[1]], ["Driver Version:", driver[2]], ["Digital Signer:", driver[3]]])
+	var note := _label("", 13, DM_GREY)
+	note.text = "The best drivers for your device are already installed."
+	note.visible = false
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var actions := GridContainer.new()
+	actions.columns = 2
+	actions.add_theme_constant_override("h_separation", 12)
+	actions.add_theme_constant_override("v_separation", 5)
+	page.add_child(actions)
+	for entry in [["Driver Details", "View details about the installed driver files."],
+			["Update Driver", "Update the driver for this device."],
+			["Roll Back Driver", "If the device fails after updating the driver, roll back to the previously installed driver."],
+			["Disable Device", "Disable the device."],
+			["Uninstall Device", "Uninstall the device from the system (Advanced)."]]:
+		var b := _dm_dialog_button(entry[0])
+		b.custom_minimum_size = Vector2(130, 26)
+		b.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		if entry[0] == "Update Driver":
+			b.pressed.connect(func(): note.visible = true)
+		else:
+			b.disabled = true
+		actions.add_child(b)
+		var text := _label(entry[1], 12, COLOR_TEXT)
+		text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		actions.add_child(text)
+	page.add_child(note)
+	return page
+
+
+func _dm_details_page(info: Dictionary) -> Control:
+	var page := _dm_page_head(info)
+	page.name = "DetailsPage"
+	page.add_child(_label("Property", 14, COLOR_TEXT))
+	page.add_child(_dm_box("Device description   ▾", 30))
+	page.add_child(_label("Value", 14, COLOR_TEXT))
+	page.add_child(_dm_box(String(info.name), 150))
+	return page
+
+
+func _dm_events_page(info: Dictionary) -> Control:
+	var page := _dm_page_head(info)
+	page.name = "EventsPage"
+	page.add_child(_label("Device events", 14, COLOR_TEXT))
+	page.add_child(_dm_box("Device configured\nDevice started", 90))
+	page.add_child(_label("Information", 14, COLOR_TEXT))
+	page.add_child(_dm_box("Device %s was started." % info.name, 80))
+	return page
 
 
 func _build_security_toast() -> void:
@@ -842,8 +1746,13 @@ func open_browser() -> Control:
 		var page := VBoxContainer.new()
 		page.name = "Page"
 		page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		page.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		page.add_theme_constant_override("separation", 0)
 		scroll.add_child(page)
+		# Links and searches inside a page open here, shown in the address bar.
+		page.set_meta("go", func(url: String):
+			address.text = url
+			_load_page(page, url))
 		home.pressed.connect(func():
 			address.text = HOME_URL
 			_load_page(page, HOME_URL))
@@ -858,6 +1767,9 @@ func open_browser() -> Control:
 
 
 ## Shows the page, or the "no Internet" page when this computer has no link.
+## The address is found as DNS would (WEB_HOSTS, also by its IPv4 address);
+## a single word is searched on Google, as a browser's address bar does; an
+## unknown name or address gets the browser's "can't be reached" page.
 func _load_page(page: Control, url: String) -> void:
 	if page == null:
 		return
@@ -868,13 +1780,57 @@ func _load_page(page: Control, url: String) -> void:
 	var scroll := page.get_parent() as ScrollContainer
 	if scroll:
 		scroll.scroll_vertical = 0
+	var clean := url.strip_edges()
+	var go: Callable = page.get_meta("go", Callable())
+	var title := "วิทยาลัยเทคนิคตัวอย่าง"
 	if ok:
-		COLLEGE_BROWSER.build(page, url.strip_edges())
+		var parts := split_url(clean)
+		var host: String = parts[0]
+		if host != "" and not host.contains(".") and not host.is_valid_ip_address() and go.is_valid():
+			go.call("www.google.com/search?q=" + clean.replace(" ", "+"))
+			return
+		var site: String = WEB_PAGES.site_of(host_for_ip(host) if host.is_valid_ip_address() else host)
+		if host == "" or site == "college":
+			COLLEGE_BROWSER.build(page, clean)
+		elif site != "":
+			title = WEB_PAGES.build(page, site, parts[1], go)
+		else:
+			WEB_PAGES.unreachable(page, host, func(): _load_page(page, clean))
+			title = host
+			ok = false
 	else:
 		page.add_child(_label("ไม่สามารถเชื่อมต่ออินเทอร์เน็ตได้", 24, COLOR_TEXT))
 		page.add_child(_label("ตรวจสอบสายเครือข่าย, โมเด็ม และเราเตอร์", 16, Color(0.35, 0.4, 0.48)))
 		page.add_child(_label("ERR_INTERNET_DISCONNECTED", 13, Color(0.45, 0.48, 0.55)))
-	page_opened.emit(url.strip_edges(), ok)
+	var window: Control = _windows.get("browser")
+	if window:
+		var title_label := window.find_child("WindowTitle", true, false) as Label
+		if title_label:
+			title_label.text = "Web Browser — " + title
+	page_opened.emit(clean, ok)
+
+
+## "https://www.google.com/search?q=x" -> ["www.google.com", "search?q=x"].
+static func split_url(url: String) -> Array:
+	var rest := url.strip_edges()
+	for scheme in ["https://", "http://"]:
+		if rest.to_lower().begins_with(scheme):
+			rest = rest.substr(scheme.length())
+	var cut := rest.length()
+	for mark in ["/", "?"]:
+		var at := rest.find(mark)
+		if at >= 0:
+			cut = mini(cut, at)
+	var host := rest.substr(0, cut).to_lower().trim_suffix(".")
+	return [host, rest.substr(cut).trim_prefix("/")]
+
+
+## The website at an IPv4 address (as typed in the address bar), "" if none.
+static func host_for_ip(ip: String) -> String:
+	for name: String in WEB_HOSTS:
+		if WEB_HOSTS[name][0] == ip:
+			return name
+	return ""
 
 
 ## Delivers an e-mail to `target` (Mission 6). `mail`: from, to, subject, body.
@@ -1246,7 +2202,9 @@ func run_command(line: String) -> void:
 	command_run.emit(line.strip_edges())
 	match command:
 		"help":
-			_cmd_print("คำสั่งที่ใช้ได้:\n  ipconfig [/all]   ดูการตั้งค่า IP\n  ping <IP|ชื่อเครื่อง>  ทดสอบการเชื่อมต่อ\n  tracert <ชื่อเว็บ|IP>  ดูเส้นทางไปยังปลายทาง\n  nslookup <ชื่อเว็บ>   ถามหมายเลข IP จาก DNS\n  hostname          ดูชื่อเครื่อง\n  cls               ล้างหน้าจอ\n  exit              ปิดหน้าต่าง\n")
+			_cmd_print("คำสั่งที่ใช้ได้:\n  ipconfig [/all]   ดูการตั้งค่า IP\n  ping <IP|ชื่อเครื่อง>  ทดสอบการเชื่อมต่อ\n  tracert <ชื่อเว็บ|IP>  ดูเส้นทางไปยังปลายทาง\n  nslookup <ชื่อเว็บ>   ถามหมายเลข IP จาก DNS\n  devmgmt.msc       เปิด Device Manager ดูอุปกรณ์ในเครื่อง\n  hostname          ดูชื่อเครื่อง\n  cls               ล้างหน้าจอ\n  exit              ปิดหน้าต่าง\n")
+		"devmgmt.msc", "devmgmt":
+			open_device_manager()
 		"ipconfig":
 			_cmd_ipconfig(args.size() > 0 and args[0].to_lower() == "/all")
 		"hostname":
@@ -1292,6 +2250,12 @@ func _cmd_ipconfig(all: bool) -> void:
 			_ipconfig_row("IP Routing Enabled", "No"),
 			_ipconfig_row("WINS Proxy Enabled", "No"),
 		])
+	if not station.nic_detected:
+		# No network card that Windows can see: ipconfig lists no adapter at
+		# all, only its heading (Mission 4). An unplugged cable would still
+		# list "Ethernet adapter Ethernet:" with "Media disconnected".
+		_cmd_print("\n".join(lines) + "\n")
+		return
 	lines.append_array(["", "Ethernet adapter Ethernet:", ""])
 	var v6 := station.ipv6_info()
 	var zone := "%" + str(v6["index"])
@@ -1352,6 +2316,7 @@ func _cmd_ping(target: String) -> void:
 	var session := _session
 	var address := target
 	var reachable := false
+	var shown := "" # "name [address]" in the Pinging line, for a website
 	var host: ComputerStation = manager.find_host(target) if manager else null
 	if target == "127.0.0.1" or target.to_lower() == "localhost":
 		address = "127.0.0.1"
@@ -1361,9 +2326,15 @@ func _cmd_ping(target: String) -> void:
 		reachable = station.network_connected and host.network_connected and not host.link_fault
 	elif target == station.gateway or target == "8.8.8.8" or target == station.dns_server:
 		reachable = station.network_connected
-	elif target.to_lower() in ["google.com", "www.google.com"]:
-		address = "142.250.199.14"
-		reachable = station.network_connected
+	elif WEB_HOSTS.has(target.to_lower()):
+		# A website's name needs DNS first, as on Windows.
+		if not _link_ok():
+			_cmd_print("Ping request could not find host %s. Please check the name and try again.\n" % target)
+			return
+		var lower := target.to_lower()
+		address = WEB_HOSTS[lower][0]
+		shown = "%s [%s]" % [web_name(lower), address]
+		reachable = true
 	elif not target.is_valid_ip_address():
 		_cmd_print("Ping request could not find host %s. Please check the name and try again.\n" % target)
 		return
@@ -1374,7 +2345,7 @@ func _cmd_ping(target: String) -> void:
 
 	if station.link_fault and address != "127.0.0.1":
 		reachable = false
-	_cmd_print("\nPinging %s with 32 bytes of data:" % address)
+	_cmd_print("\nPinging %s with 32 bytes of data:" % (shown if shown != "" else address))
 	var received := 0
 	var times: Array[int] = []
 	for i in 4:
@@ -1405,14 +2376,32 @@ func _cmd_ping(target: String) -> void:
 ## the school's Router: the ISP's carrier-grade NAT (100.64.0.0/10), its core
 ## (10.x) and transit hops from the documentation ranges (RFC 5737), so none
 ## of them is a real network.
+## name -> [IPv4, IPv6 ("" = none), canonical name when the name is an alias
+## ("" = itself)], so a player trying other well-known sites gets an answer
+## laid out as Windows prints it. www.college.ac.th is the browser's home page
+## (made up, so its address is from the documentation range 192.0.2.0/24).
 const WEB_HOSTS := {
-	"www.google.com": ["142.250.199.14", "2404:6800:4001:80d::2004"],
-	"google.com": ["142.250.199.14", "2404:6800:4001:80d::200e"],
+	"www.google.com": ["142.250.199.14", "2404:6800:4001:80d::2004", ""],
+	"google.com": ["142.250.199.14", "2404:6800:4001:80d::200e", ""],
+	"www.youtube.com": ["142.250.199.46", "2404:6800:4001:808::200e", "youtube-ui.l.google.com"],
+	"youtube.com": ["142.250.199.46", "2404:6800:4001:808::200e", ""],
+	"www.facebook.com": ["157.240.7.35", "2a03:2880:f10c:83:face:b00c:0:25de", "star-mini.c10r.facebook.com"],
+	"facebook.com": ["157.240.7.35", "2a03:2880:f10c:83:face:b00c:0:25de", ""],
+	"www.wikipedia.org": ["103.102.166.224", "2001:df2:e500:ed1a::1", "dyna.wikimedia.org"],
+	"wikipedia.org": ["103.102.166.224", "2001:df2:e500:ed1a::1", ""],
+	"www.college.ac.th": ["192.0.2.80", "", ""],
+	"college.ac.th": ["192.0.2.80", "", ""],
 }
 const DNS_NAMES := {"8.8.8.8": "dns.google"}
 const ISP_HOPS := ["100.64.0.1", "10.120.8.1", "203.0.113.17", "203.0.113.42", "198.51.100.9"]
 ## Seconds between tracert lines (Windows waits for three probes per hop).
 const TRACE_HOP_TIME := 0.35
+
+
+## The name DNS answers with: the canonical name of an alias, else `lower`.
+static func web_name(lower: String) -> String:
+	var canonical := String(WEB_HOSTS[lower][2])
+	return canonical if canonical != "" else lower
 
 
 ## True when this computer can reach past its own cable (DNS, the Internet).
@@ -1455,7 +2444,7 @@ func _cmd_tracert(target: String) -> void:
 		name = host.hostname
 	elif WEB_HOSTS.has(lower):
 		address = WEB_HOSTS[lower][0]
-		name = lower
+		name = web_name(lower)
 	# A name needs DNS (or the local network) to become an address.
 	if address == "" or (name != "" and not _link_ok()):
 		_cmd_print("Unable to resolve target system name %s.\n" % target)
@@ -1506,8 +2495,15 @@ func _cmd_nslookup(target: String) -> void:
 	var out := "Server:  %s\nAddress:  %s\n\n" % [server_name, server]
 	var answer := ""
 	if WEB_HOSTS.has(lower):
-		answer = WEB_HOSTS[lower][0]
-		out += "Non-authoritative answer:\nName:    %s\nAddresses:  %s\n          %s\n" % [lower, WEB_HOSTS[lower][1], answer]
+		var site: Array = WEB_HOSTS[lower]
+		answer = site[0]
+		out += "Non-authoritative answer:\nName:    %s\n" % web_name(lower)
+		if site[1] != "":
+			out += "Addresses:  %s\n          %s\n" % [site[1], answer]
+		else:
+			out += "Address:  %s\n" % answer
+		if site[2] != "":
+			out += "Aliases:  %s\n" % lower
 	elif DNS_NAMES.has(target):
 		out += "Name:    %s\nAddress:  %s\n" % [DNS_NAMES[target], target]
 	else:

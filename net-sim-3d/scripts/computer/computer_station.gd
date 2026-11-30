@@ -22,6 +22,11 @@ var mac_address := "00-1A-2B-00-00-01"
 var nic_description := "Realtek PCIe GbE Family Controller"
 ## Missions can unplug a computer's LAN cable by setting this to false.
 var network_connected := true
+## Mission 4: the network card is dead, so Windows does not see it at all.
+## ipconfig lists no adapter, Device Manager has no Network adapters entry and
+## Network settings finds no card. A missing or broken driver would still
+## list the card, with a warning. Set network_connected to false as well.
+var nic_detected := true
 ## Mission 3: the cable is in (link up, ipconfig normal) but a bad crimp lets
 ## nothing through, so every ping from or to this computer times out.
 var link_fault := false
