@@ -18,6 +18,28 @@ func _check(ok: bool, message: String) -> void:
 		print("  FAIL ", message)
 
 
+## Where a rack's cables pass through a sheet, a rail or a device ("" when
+## none do): each straight segment is sampled every few millimetres.
+func _cable_clash(rack: WallRack9U) -> String:
+	var boxes := rack.solid_boxes()
+	for cable in rack.find_children("*", "", true, false):
+		if not cable.is_in_group(&"rack_cable"):
+			continue
+		var points: Array = cable.get_meta("points", [])
+		for i in points.size() - 1:
+			var a: Vector3 = points[i]
+			var b: Vector3 = points[i + 1]
+			var steps := maxi(1, int(a.distance_to(b) / 0.003))
+			for s in steps + 1:
+				var p := a.lerp(b, float(s) / steps)
+				for box: Array in boxes:
+					var half: Vector3 = (box[1] as Vector3) * 0.5 + Vector3.ONE * 0.002
+					var d: Vector3 = (p - (box[0] as Vector3)).abs()
+					if d.x < half.x and d.y < half.y and d.z < half.z:
+						return "%s segment %d at %s through the box at %s" % [cable.name, i, p.snapped(Vector3.ONE * 0.001), box[0]]
+	return ""
+
+
 func _frames(count: int) -> void:
 	for i in count:
 		await process_frame
@@ -96,6 +118,9 @@ func _run() -> void:
 	server_rack = map.get_node("ServerRoomRack")
 	_check(rack.stage == WallRack9U.Stage.CABLED and rack.is_link_on("switch_01") and rack.is_link_on("switch_02") and rack.has_uplink("switch_01"), "Level 3: wall rack cabled, links up")
 	_check(server_rack.stage == WallRack9U.Stage.CABLED and server_rack.is_link_on("router_lan1") and server_rack.has_uplink("router_lan1") and server_rack.is_internet_connected(), "Level 3: server room Router LAN 1 cabled to the ceiling, Internet in WAN")
+	for at: WallRack9U in [rack, server_rack]:
+		var clash := _cable_clash(at)
+		_check(clash == "" and at.find_children("*", "", true, false).any(func(n): return n.is_in_group(&"rack_cable")), "Level 3: %s cables go through the entry slots, not through the rack: %s" % [at.name, clash])
 	_check(pc_port.plugged and pc_port.link_on, "Level 3: teacher PC cabled")
 	_check(map.get_node_or_null("Mission02Props") == null, "Level 3: no Mission 2 props")
 	var teacher3: Node3D = map.get_node("TeacherMale")
@@ -615,6 +640,9 @@ func _test_install(mission: Mission02Controller, player: CharacterBody3D) -> voi
 	panel.confirm_leds()
 	await create_timer(Mission02Controller.DESK_ZOOM_TIME + 0.3).timeout
 	_check(mission.stage == Mission02Controller.Stage.REPORT and not mission.at_desk and rack.find_child("DoorGlass", true, false).visible, "LEDs checked -> report, door closed")
+	for at: WallRack9U in [rack, server_rack]:
+		var clash := _cable_clash(at)
+		_check(clash == "", "installed by the player: %s cables clear of sheets, rails and devices: %s" % [at.name, clash])
 	_check(not mission.state.job_works() and mission.state.port_points() == 6.0, "job does not work (cable 2 was the player's bad one), Router port right")
 	# Choosing WAN would pull out the Internet line.
 	var other := WallRack9U.new()
@@ -625,6 +653,8 @@ func _test_install(mission: Mission02Controller, player: CharacterBody3D) -> voi
 	other.disconnect_internet()
 	other.plug("router_wan")
 	_check(not other.is_internet_connected() and other.is_plugged("router_wan"), "WAN chosen: Internet line out, the player's cable in WAN")
+	var hanging := _cable_clash(other)
+	_check(hanging == "", "the pulled-out Internet line hangs clear of the rack: " + hanging)
 	other.queue_free()
 	await _test_report(mission, player)
 
