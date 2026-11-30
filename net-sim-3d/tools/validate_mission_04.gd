@@ -39,6 +39,19 @@ func _wait_until(cond: Callable, seconds: float) -> bool:
 
 
 ## Every Label's text under `node`, one per line.
+## Signed turn of a screw from k0 to k1, about the direction out of the case:
+## + = counter-clockwise for someone facing its head from outside.
+func _screw_turn(tower: Node, part: String, k0: float, k1: float) -> float:
+	var node: Node3D = tower.service[part]["node"]
+	tower.set_screw(part, k0)
+	var b0 := node.global_basis.orthonormalized()
+	var p0 := node.global_position
+	tower.set_screw(part, k1)
+	var q := Quaternion(node.global_basis.orthonormalized() * b0.inverse())
+	var out := (node.global_position - p0).normalized() * (1.0 if k1 > k0 else -1.0)
+	return q.get_axis().dot(out) * q.get_angle()
+
+
 func _texts(node: Node) -> String:
 	var out := PackedStringArray()
 	for label in node.find_children("*", "Label", true, false):
@@ -236,6 +249,13 @@ func _run() -> void:
 	# 8. Replace.
 	var eye_home: Transform3D = player.camera.transform
 	_check(mission.tower.has_service(), "her PC model has the parts for the hands-on repair")
+	# Seen from outside the case, screws come out counter-clockwise and go back
+	# in clockwise (advisor, 30 Nov: they used to turn the other way).
+	for screw in ["Cover_Screw_1", "Cover_Screw_2", "NIC_Bracket_Screw"]:
+		var loosen := _screw_turn(mission.tower, screw, 0.0, 0.01)
+		var tighten := _screw_turn(mission.tower, screw, 0.51, 0.5)
+		mission.tower.set_screw(screw, 0.0)
+		_check(loosen > 0.0 and tighten < 0.0, "%s: loosens counter-clockwise, tightens clockwise (%+.2f / %+.2f)" % [screw, loosen, tighten])
 	mission.use_tower(player)
 	# Every step is a click (or plugging the LAN cable by hand); count them.
 	var steps := 0
