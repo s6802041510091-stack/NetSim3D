@@ -5,6 +5,8 @@ extends PanelContainer
 ## cable tester, wall rack). A chevron next to the title folds it into a
 ## small tab at the top right so it does not cover the 3D view; the choice is
 ## remembered for the other panels too. Put the panel's contents in `body`.
+## The panel stays inside the screen: when its contents are taller (a long
+## hint, a small window), `body` scrolls instead of running off the bottom.
 
 signal collapsed_changed(collapsed: bool)
 
@@ -19,6 +21,7 @@ var title: Label
 var body: VBoxContainer
 var collapsed := false
 var _toggle: Button
+var _scroll: ScrollContainer
 
 
 func _init() -> void:
@@ -50,12 +53,48 @@ func _init() -> void:
 		_toggle.draw_polyline(PackedVector2Array([c + Vector2(-d * 0.6, -7), c + Vector2(d * 0.6, 0), c + Vector2(-d * 0.6, 7)]), GameUI.INK_SOFT, 2.5, true))
 	_toggle.pressed.connect(toggle)
 	header.add_child(_toggle)
+	_scroll = ScrollContainer.new()
+	_scroll.name = "BodyScroll"
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_scroll.follow_focus = true # typing in a field lower down brings it into view
+	_style_scrollbar(_scroll.get_v_scroll_bar())
+	root.add_child(_scroll)
+	# A gap between the contents and the scrollbar, only while the bar shows,
+	# so a panel that fits keeps its full width.
+	var gap := MarginContainer.new()
+	gap.name = "BodyGap"
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	gap.add_theme_constant_override("margin_right", 0)
+	_scroll.add_child(gap)
+	var bar := _scroll.get_v_scroll_bar()
+	bar.visibility_changed.connect(func():
+		gap.add_theme_constant_override("margin_right", 10 if bar.visible else 0))
 	body = VBoxContainer.new()
 	body.name = "Body"
 	body.add_theme_constant_override("separation", 8)
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	root.add_child(body)
+	gap.add_child(body)
 	_apply(collapsed_pref)
+
+
+## A thin rounded scrollbar in the panel's greys.
+func _style_scrollbar(bar: VScrollBar) -> void:
+	var track := StyleBoxFlat.new()
+	track.bg_color = Color(0.9, 0.92, 0.95)
+	track.set_corner_radius_all(3)
+	var grab := StyleBoxFlat.new()
+	grab.bg_color = Color(0.68, 0.72, 0.79)
+	grab.set_corner_radius_all(3)
+	var grab_hover := grab.duplicate() as StyleBoxFlat
+	grab_hover.bg_color = GameUI.ACCENT.lightened(0.2)
+	bar.custom_minimum_size.x = 6
+	bar.add_theme_stylebox_override("scroll", track)
+	bar.add_theme_stylebox_override("grabber", grab)
+	bar.add_theme_stylebox_override("grabber_highlight", grab_hover)
+	bar.add_theme_stylebox_override("grabber_pressed", grab_hover)
 
 
 func _ready() -> void:
@@ -84,6 +123,7 @@ func covered_width() -> float:
 
 func _apply(value: bool) -> void:
 	collapsed = value
+	_scroll.visible = not value
 	body.visible = not value
 	anchor_left = 1.0
 	anchor_right = 1.0
