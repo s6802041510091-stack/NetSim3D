@@ -218,16 +218,22 @@ func _rebuild_tail() -> void:
 	var old := _temp.get_node_or_null("Tail")
 	if old:
 		old.free()
+	# Like the installed cables (WallRack9U.CHANNEL_X): along a cable channel
+	# beside the rails and through the entry slot, never through the rack.
 	var h := _head.transform
-	var front := h.origin.z + 0.05
+	var back := h * Vector3(0, 0, 0.033)
+	var lane := WallRack9U.SLOT_Z.y - 0.005
+	var x := WallRack9U.CHANNEL_X
 	var points := []
 	match current_step():
 		"router":
-			points = [h * Vector3(0, 0, 0.033), h * Vector3(0, -0.006, 0.05), Vector3(h.origin.x, h.origin.y - 0.03, front), Vector3(h.origin.x, -0.6, front)]
+			# From the coil under the rack, up the right channel.
+			points = [back, back + Vector3(0, -0.012, 0.0), Vector3(x, back.y - 0.03, lane), Vector3(x, -0.6, lane)]
 		"switch1":
-			points = [h * Vector3(0, 0, 0.033), h * Vector3(0, 0.006, 0.05), Vector3(h.origin.x, h.origin.y + 0.03, front), Vector3(h.origin.x, 0.6, front)]
+			# Down from the ceiling tray, along the left channel.
+			points = [back, back + Vector3(0, 0.02, 0.0), Vector3(-x, back.y + 0.03, lane), Vector3(-x, 0.6, lane)]
 		_:
-			points = [h * Vector3(0, 0, 0.033), h * Vector3(0, -0.006, 0.05), Vector3(0.262, WallRack9U.SWITCH_Y - 0.04, 0.19), Vector3(0.262, -0.2, 0.12), Vector3(0.262, -0.6, 0.12)]
+			points = [back, back + Vector3(0, -0.02, 0.0), Vector3(x, back.y - 0.03, lane), Vector3(x, -0.6, lane)]
 	_temp.add_child(CableBuilder.build(points, CABLE_COLOR, "Tail", 0.003))
 
 

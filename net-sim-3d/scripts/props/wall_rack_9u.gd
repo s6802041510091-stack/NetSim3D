@@ -34,8 +34,24 @@ const LED_SIZE := Vector3(0.0032, 0.0022, 0.002)
 const SWITCH_Y := 0.13
 const SWITCH_PORT_PITCH := 0.0145
 const SWITCH_PORTS_CENTER_X := 0.03
+## Left edge of the name on the switch's face (the face is 0.44 m wide; port 1 is at x -0.05).
+const SWITCH_LABEL_X := -0.205
 const ROUTER_Y := -0.0425
 const ROUTER_FRONT_Z := 0.12
+## Cable channels: the gap between each front rail (x 0.2225-0.2425) and the
+## side sheet (0.288), in front of the rails' line. Every cable runs up or
+## down a channel and leaves through the entry slot above / below it, so no
+## cable goes through a sheet, a rail or a device.
+const CHANNEL_X := 0.265
+const CHANNEL_Z := 0.17
+## Entry slot in the top and bottom sheets: |x| and z ranges.
+const SLOT_X := Vector2(0.246, 0.288)
+const SLOT_Z := Vector2(0.13, 0.21)
+## Height (rack space) where a cable meets the ceiling / goes below the rack.
+const CEILING_Y := 1.5
+const BELOW_Y := -0.34
+## Where a cable goes down the wall under the rack (rack z; the wall is at -0.225).
+const WALL_RUN_Z := -0.12
 ## The ISP's ONU on the shelf above the Router (server room rack).
 const ONU_Y := 0.11
 const ONU_PORT := Vector3(-0.15, ONU_Y - 0.004, ROUTER_FRONT_Z)
@@ -188,8 +204,18 @@ func _build() -> void:
 	_box(Vector3(SIZE.x, SIZE.y, SHEET), Vector3(0, 0, -half.z + SHEET * 0.5), steel, "Back")
 	_box(Vector3(SHEET, SIZE.y, SIZE.z), Vector3(-half.x + SHEET * 0.5, 0, 0), steel, "SideLeft")
 	_box(Vector3(SHEET, SIZE.y, SIZE.z), Vector3(half.x - SHEET * 0.5, 0, 0), steel, "SideRight")
-	_box(Vector3(SIZE.x, SHEET, SIZE.z), Vector3(0, half.y - SHEET * 0.5, 0), steel, "Top")
-	_box(Vector3(SIZE.x, SHEET, SIZE.z), Vector3(0, -half.y + SHEET * 0.5, 0), steel, "Bottom")
+	# Top and bottom sheets with a cable entry slot (brush grommet) in each
+	# front corner, over the cable channels beside the rails (CHANNEL_X).
+	var bristle := _material(Color(0.03, 0.03, 0.035), 0.0, 0.95)
+	for end in [["Top", half.y - SHEET * 0.5], ["Bottom", -half.y + SHEET * 0.5]]:
+		var y: float = end[1]
+		_box(Vector3(SLOT_X.x * 2.0, SHEET, SIZE.z), Vector3(0, y, 0), steel, end[0])
+		for side in [-1.0, 1.0]:
+			var outer := half.x - SLOT_X.x
+			var x: float = side * (SLOT_X.x + outer * 0.5)
+			_box(Vector3(outer, SHEET, SLOT_Z.x + half.z), Vector3(x, y, (SLOT_Z.x - half.z) * 0.5), steel, end[0])
+			_box(Vector3(outer, SHEET, half.z - SLOT_Z.y), Vector3(x, y, (SLOT_Z.y + half.z) * 0.5), steel, end[0])
+			_box(Vector3(SLOT_X.y - SLOT_X.x, SHEET * 0.5, SLOT_Z.y - SLOT_Z.x), Vector3(side * (SLOT_X.x + SLOT_X.y) * 0.5, y, (SLOT_Z.x + SLOT_Z.y) * 0.5), bristle, "CableEntry")
 	# 19-inch mounting rails, front pair.
 	for x in [-0.2325, 0.2325]:
 		_box(Vector3(0.02, SIZE.y - 0.04, 0.02), Vector3(x, 0, half.z - 0.08), rail, "Rail")
@@ -235,8 +261,9 @@ func _build_onu() -> void:
 	_box(PORT_SIZE, ONU_PORT + Vector3(0, 0, 0.0005), _material(Color(0.02, 0.02, 0.025), 0.0, 0.9), "OnuLanPort")
 	_box(Vector3(0.004, 0.004, 0.002), Vector3(-0.19, ONU_Y + 0.006, ROUTER_FRONT_Z + 0.001), _led_material(LED_ON), "OnuPonLed")
 	var fiber_in := Vector3(-0.2, ONU_Y + 0.004, ROUTER_FRONT_Z)
-	_cable([fiber_in + Vector3(0, 0, 0.012), fiber_in + Vector3(0, 0, 0.03), Vector3(-0.262, ONU_Y + 0.02, 0.15),
-		Vector3(-0.262, 0.24, 0.1), Vector3(-0.262, 1.5, -0.05)], CABLE_FIBER, "IspFiber")
+	# Out of the front, along the left channel and up through the top slot.
+	_cable([fiber_in + Vector3(0, 0, 0.012), Vector3(fiber_in.x, fiber_in.y, CHANNEL_Z), Vector3(-CHANNEL_X, fiber_in.y + 0.01, CHANNEL_Z),
+		Vector3(-CHANNEL_X, CEILING_Y, CHANNEL_Z)], CABLE_FIBER, "IspFiber")
 
 
 ## The Internet line: from the ONU's LAN port down into the Router's WAN port.
@@ -252,8 +279,11 @@ func _build_switch() -> void:
 	var depth := 0.25
 	_box(Vector3(0.44, 0.044, depth), Vector3(0, SWITCH_Y, FRONT_Z - depth * 0.5), body, "SwitchBody")
 	_box(Vector3(0.482, 0.044, 0.003), Vector3(0, SWITCH_Y, FRONT_Z - 0.0015), dark, "SwitchFace")
-	_label("Switched Hub 24 Port", Vector3(-0.17, SWITCH_Y + 0.012, FRONT_Z + 0.001), 0.00022)
-	_label("PWR", Vector3(-0.2, SWITCH_Y - 0.012, FRONT_Z + 0.001), 0.00016)
+	# Name and PWR start at the left of the face and end before port 1.
+	var name_label := _label("Switched Hub 24 Port", Vector3(SWITCH_LABEL_X, SWITCH_Y + 0.009, FRONT_Z + 0.001), 0.00016)
+	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	var pwr := _label("PWR", Vector3(SWITCH_LABEL_X, SWITCH_Y - 0.012, FRONT_Z + 0.001), 0.00014)
+	pwr.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	for i in 24:
 		var column := i / 2
 		var top := i % 2 == 0 # odd-numbered ports (1, 3, 5 ...) on the top row
@@ -348,7 +378,7 @@ func uplink(id: String, color: Color = CABLE_PATCH) -> void:
 		return
 	plug(id, color)
 	var p: Vector3 = _ports[id]
-	var side := 0.262 if contents == Contents.ROUTER else -0.262
+	var side := CHANNEL_X if contents == Contents.ROUTER else -CHANNEL_X
 	var cable_name := "Uplink_" + id
 	var old := _visual.get_node_or_null(cable_name)
 	if old:
@@ -356,8 +386,15 @@ func uplink(id: String, color: Color = CABLE_PATCH) -> void:
 	# Under the Router's other ports (keeps them in sight); over the switch,
 	# port 1 is the end of the row.
 	var dip := -0.035 if contents == Contents.ROUTER else 0.03
-	_cable([p + Vector3(0, 0, 0.026), p + Vector3(0, signf(dip) * 0.008, 0.05), Vector3(side, p.y + dip, 0.19),
-		Vector3(side, 0.2, 0.12), Vector3(side, 0.26, 0.0), Vector3(side, 1.5, -0.05)], color, cable_name)
+	var lane := lane_z(p)
+	_cable([p + Vector3(0, 0, 0.026), Vector3(p.x, p.y + signf(dip) * 0.008, lane), Vector3(side, p.y + dip, lane),
+		Vector3(side, CEILING_Y, lane)], color, cable_name)
+
+
+## How far forward a cable from port opening `p` runs (rack z): clear of the
+## plug's boot and of the rails, inside the entry slot.
+static func lane_z(p: Vector3) -> float:
+	return maxf(CHANNEL_Z, p.z + 0.035)
 
 
 func has_uplink(id: String) -> bool:
@@ -372,8 +409,10 @@ func drop_to_pc(switch_id: String, pc: Node3D, plug_pc: bool, color: Color = CAB
 		return
 	plug(switch_id, color)
 	var p: Vector3 = _ports[switch_id]
-	var points := [p + Vector3(0, 0, 0.026), p + Vector3(0, -0.01, 0.05), Vector3(0.262, SWITCH_Y - 0.04, 0.19),
-		Vector3(0.262, -0.2, 0.12), Vector3(0.262, -0.26, 0.0), Vector3(0.262, -1.0, -0.12)]
+	# Down the right channel, out of the bottom slot, back to the wall.
+	var lane := lane_z(p)
+	var points := [p + Vector3(0, 0, 0.026), Vector3(p.x, p.y - 0.01, lane), Vector3(CHANNEL_X, SWITCH_Y - 0.04, lane),
+		Vector3(CHANNEL_X, BELOW_Y, lane), Vector3(CHANNEL_X, BELOW_Y - 0.08, WALL_RUN_Z), Vector3(CHANNEL_X, -1.0, WALL_RUN_Z)]
 	if pc:
 		var route := teacher_pc_route(pc)
 		if not plug_pc:
@@ -401,8 +440,14 @@ func disconnect_internet() -> void:
 	var line := _visual.get_node_or_null("InternetLine")
 	if line:
 		line.free()
-	_cable([ONU_PORT + Vector3(0, 0, 0.026), ONU_PORT + Vector3(0, -0.006, 0.05), Vector3(-0.17, -0.1, 0.2),
-		Vector3(-0.15, -0.3, 0.22)], CABLE_INTERNET, "InternetLine")
+	# Hangs in front of the Router and lies on the bottom sheet.
+	_cable([ONU_PORT + Vector3(0, 0, 0.026), ONU_PORT + Vector3(0, -0.006, 0.05), Vector3(-0.17, -0.1, 0.19),
+		Vector3(-0.15, -half_inner_y(), 0.19), Vector3(-0.1, -half_inner_y(), 0.17)], CABLE_INTERNET, "InternetLine")
+
+
+## Height of the inside of the top sheet (rack space; the bottom is the negative).
+static func half_inner_y() -> float:
+	return SIZE.y * 0.5 - SHEET - 0.004
 
 
 ## False once the Internet line was pulled out of WAN (disconnect_internet);
@@ -430,7 +475,7 @@ func view_transform() -> Transform3D:
 ## World points from the bottom of the rack, down the wall, along the floor
 ## under the teacher's desk and up behind the PC to its network port.
 func teacher_pc_route(pc: Node3D) -> Array:
-	var bottom := global_transform * Vector3(0.262, -1.0, -0.12)
+	var bottom := global_transform * Vector3(CHANNEL_X, -1.0, WALL_RUN_Z)
 	var port: Vector3 = pc.call("cable_start") if pc.has_method("cable_start") else pc.global_position
 	var floor_y := 0.03
 	var desk_edge_z := port.z + 0.19 # just past the back edge of the desk
@@ -441,7 +486,38 @@ func teacher_pc_route(pc: Node3D) -> Array:
 
 ## A cable through `points` (rack-local).
 func _cable(points: Array, color: Color, cable_name: String) -> void:
-	_visual.add_child(CableBuilder.build(points, color, cable_name))
+	var cable := CableBuilder.build(points, color, cable_name)
+	cable.add_to_group(&"rack_cable")
+	cable.set_meta("points", points) # tests check the route clears the rack
+	_visual.add_child(cable)
+
+
+## Rack-space boxes a cable must not pass through: sheets (outside the entry
+## slots), rails and the installed devices. [center, size] pairs.
+func solid_boxes() -> Array:
+	var half := SIZE * 0.5
+	var out := [
+		[Vector3(0, 0, -half.z + SHEET * 0.5), Vector3(SIZE.x, SIZE.y, SHEET)],
+		[Vector3(-half.x + SHEET * 0.5, 0, 0), Vector3(SHEET, SIZE.y, SIZE.z)],
+		[Vector3(half.x - SHEET * 0.5, 0, 0), Vector3(SHEET, SIZE.y, SIZE.z)],
+	]
+	for y in [half.y - SHEET * 0.5, -half.y + SHEET * 0.5]:
+		out.append([Vector3(0, y, 0), Vector3(SLOT_X.x * 2.0, SHEET, SIZE.z)])
+		for side in [-1.0, 1.0]:
+			var outer := half.x - SLOT_X.x
+			var x: float = side * (SLOT_X.x + outer * 0.5)
+			out.append([Vector3(x, y, (SLOT_Z.x - half.z) * 0.5), Vector3(outer, SHEET, SLOT_Z.x + half.z)])
+			out.append([Vector3(x, y, (SLOT_Z.y + half.z) * 0.5), Vector3(outer, SHEET, half.z - SLOT_Z.y)])
+	for x in [-0.2325, 0.2325]:
+		out.append([Vector3(x, 0, half.z - 0.08), Vector3(0.02, SIZE.y - 0.04, 0.02)])
+	if stage == Stage.EMPTY:
+		return out
+	if contents == Contents.ROUTER:
+		out.append([Vector3(0, ROUTER_Y, ROUTER_FRONT_Z - 0.08), Vector3(0.24, 0.035, 0.16)])
+		out.append([Vector3(-0.13, ONU_Y, ROUTER_FRONT_Z - 0.065), Vector3(0.17, 0.03, 0.13)])
+	else:
+		out.append([Vector3(0, SWITCH_Y, FRONT_Z - 0.125), Vector3(0.44, 0.044, 0.25)])
+	return out
 
 
 func _label(text: String, position: Vector3, pixel: float) -> Label3D:
