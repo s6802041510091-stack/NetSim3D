@@ -45,5 +45,19 @@
   "ผมเข้าหัว ตรวจสอบ และติดตั้งสาย LAN ทั้ง 2 เส้นตามใบงานแล้วครับ ไฟสถานะพอร์ตติดทั้งสองจุดครับ": "I have crimped, tested and installed both LAN cables according to the work order. Both port lights are on.",
   "ผมเข้าหัว ตรวจสอบ และติดตั้งสาย LAN ทั้ง 2 เส้นตามใบงานแล้วครับ แต่ไฟสถานะพอร์ตบางจุดไม่ติดครับ": "I have crimped, tested and installed both LAN cables according to the work order, but some port lights are off.",
   "รบกวนด้วยนะคะ\n\nYour ID: %s\nPassword: %s": "Thank you for your help.\n\nYour ID: %s\nPassword: %s",
-  "เครื่องดับไปแล้วเปิดขึ้นมาใหม่ค่ะ ครูเปิด TeamViewer ใหม่แล้ว รหัสเปลี่ยนแล้วนะคะ\n\nYour ID: %s\nPassword: %s": "The computer turned off and started up again. I've reopened TeamViewer, so the codes have changed.\n\nYour ID: %s\nPassword: %s"
+  "เครื่องดับไปแล้วเปิดขึ้นมาใหม่ค่ะ ครูเปิด TeamViewer ใหม่แล้ว รหัสเปลี่ยนแล้วนะคะ\n\nYour ID: %s\nPassword: %s": "The computer turned off and started up again. I've reopened TeamViewer, so the codes have changed.\n\nYour ID: %s\nPassword: %s",
+
+  "ตรวจการออกอินเทอร์เน็ตของห้อง  ·  ที่ %s": "The room's way out to the Internet  ·  at %s",
+  "%s ใช้คำสั่ง tracert ไปยังเว็บไซต์ภายนอก เช่น www.google.com\n%s ใช้คำสั่ง nslookup ถาม IP ของ www.google.com": "%s Run tracert to an outside website, e.g. www.google.com\n%s Run nslookup to ask for the IP of www.google.com",
+  "ถูก (บันทึก %s)": "Right (wrote %s)",
+  "ไม่ถูก (บันทึก %s)": "Wrong (wrote %s)",
+  "ตรวจการออกอินเทอร์เน็ต (%s)": "Internet check (%s)",
+  "%s: ยังไม่ได้แนบผล tracert / nslookup — ต้องตรวจการออกอินเทอร์เน็ตที่เครื่องครูให้ครบก่อนส่งรายงาน": "%s: tracert / nslookup results not attached — the Internet check at the teacher PC must be finished before handing in the report",
+  "%s: ไม่ได้ใช้ tracert ไปยังเว็บไซต์ภายนอก (เช่น www.google.com) — tracert แสดงเส้นทางจากเครื่องออกไปอินเทอร์เน็ต": "%s: did not run tracert to an outside website (e.g. www.google.com) — tracert shows the route from the computer out to the Internet",
+  "%s: บันทึก hop แรกเป็น \"%s\" แต่ hop แรกคือ %s — hop แรกของ tracert คือ Default Gateway (Router ในห้อง Server)": "%s: wrote the first hop as \"%s\", but the first hop is %s — tracert's first hop is the Default Gateway (the router in the Server Room)",
+  "%s: ไม่ได้ใช้ nslookup ถาม IP ของ www.google.com — nslookup ใช้ตรวจว่า DNS แปลงชื่อเป็น IP ได้": "%s: did not run nslookup for the IP of www.google.com — nslookup checks that DNS turns names into IP addresses",
+  "%s: บันทึก IP ของ www.google.com เป็น \"%s\" แต่ผล nslookup คือ %s — ต้องบันทึกตามค่าที่คำสั่ง nslookup แสดงจริง": "%s: wrote the IP of www.google.com as \"%s\", but nslookup answered %s — record the value nslookup really shows",
+  "ผมตรวจสอบเครื่องตัวอย่างครบทั้งสามเครื่องแล้วครับ ทุกเครื่องทำงานปกติครับ ส่วนการออกอินเทอร์เน็ตตรวจด้วย tracert และ nslookup ที่เครื่องครูแล้วครับ": "I've checked all three sample computers. All of them work normally. I also checked the way out to the Internet with tracert and nslookup at the teacher PC.",
+  "ผมตรวจสอบเครื่องตัวอย่างครบทั้งสามเครื่องแล้วครับ ทุกเครื่องไม่สามารถติดต่อ Default Gateway ได้ครับ ส่วนการออกอินเทอร์เน็ตตรวจด้วย tracert และ nslookup ที่เครื่องครูแล้วครับ": "I've checked all three sample computers. None of them can reach the Default Gateway. I also checked the way out to the Internet with tracert and nslookup at the teacher PC.",
+  "ผมตรวจสอบเครื่องตัวอย่างครบทั้งสามเครื่องแล้วครับ %sทำงานปกติ แต่%sไม่สามารถติดต่อ Default Gateway ได้ครับ ส่วนการออกอินเทอร์เน็ตตรวจด้วย tracert และ nslookup ที่เครื่องครูแล้วครับ": "I've checked all three sample computers. Working normally: %s. Cannot reach the Default Gateway: %s. I also checked the way out to the Internet with tracert and nslookup at the teacher PC."
 }

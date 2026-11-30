@@ -17,8 +17,11 @@ const int = (min: number, max: number) => z.number().int().min(min).max(max);
 // What GameProgress.record_attempt builds: MissionScore.to_dict() + the mission's extras.
 const resultSchema = z.looseObject({
   total: int(0, 100),
-  correctness: int(0, 30),
-  process: int(0, 50),
+  // Each result's own maxima (Level 3: 10 / 70); games from before they were sent: 30 / 50.
+  correctness: int(0, 80),
+  process: int(0, 80),
+  correctness_max: int(0, 80).default(30),
+  process_max: int(0, 80).default(50),
   time: int(0, 20),
   stars: int(0, 4),
   passed: z.boolean(),
@@ -46,6 +49,8 @@ type AttemptRow = {
   total: number;
   correctness: number;
   process: number;
+  correctnessMax: number;
+  processMax: number;
   timeScore: number;
   stars: number;
   passed: boolean;
@@ -61,6 +66,7 @@ type AttemptRow = {
 };
 
 const ATTEMPT_COLUMNS = `a.id, a.student_id AS "studentId", a.level, a.total, a.correctness, a.process,
+  a.correctness_max AS "correctnessMax", a.process_max AS "processMax",
   a.time_score AS "timeScore", a.stars, a.passed, a.elapsed_sec AS "elapsedSec",
   a.decisions_correct AS "decisionsCorrect", a.decisions_total AS "decisionsTotal", a.check_count AS "checkCount",
   a.mistakes, a.step_times AS "stepTimes", a.mistake_log AS "mistakeLog", a.result, a.finished_at AS "finishedAt"`;
@@ -147,7 +153,8 @@ export function gameRoutes({ pool, timeZone = 'Asia/Bangkok' }: AppOptions): Rou
     const student = requireStudent(req);
     const body = parse(attemptSchema, req.body);
     const s = body.result;
-    if (s.total !== s.correctness + s.process + s.time || s.stars !== starsFor(s.total) || s.passed !== s.total >= PASS_SCORE) {
+    if (s.total !== s.correctness + s.process + s.time || s.stars !== starsFor(s.total) || s.passed !== s.total >= PASS_SCORE
+      || s.correctness_max + s.process_max !== 80 || s.correctness > s.correctness_max || s.process > s.process_max) {
       throw new HttpError(400, 'inconsistent_score');
     }
     // The class the student is working in now (only if still a member of a live class).
@@ -158,13 +165,16 @@ export function gameRoutes({ pool, timeZone = 'Asia/Bangkok' }: AppOptions): Rou
     );
     const inserted = await pool.query<{ id: string }>(
       `INSERT INTO game_attempts (student_id, class_id, client_id, level, total, correctness, process, time_score, stars, passed,
-         elapsed_sec, decisions_correct, decisions_total, check_count, mistakes, step_times, mistake_log, result, finished_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, now() - make_interval(secs => $19))
+         elapsed_sec, decisions_correct, decisions_total, check_count, mistakes, step_times, mistake_log, result, finished_at,
+         correctness_max, process_max)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, now() - make_interval(secs => $19),
+         $20, $21)
        ON CONFLICT (student_id, client_id) DO NOTHING RETURNING id`,
       [
         student.id, cls[0]?.id ?? null, body.clientId, body.level, s.total, s.correctness, s.process, s.time, s.stars, s.passed,
         s.elapsed_sec, s.decisions_correct, s.decisions_total, s.check_count ?? null,
         JSON.stringify(s.mistakes), JSON.stringify(s.step_times), JSON.stringify(s.mistake_log), JSON.stringify(s), body.ageSec,
+        s.correctness_max, s.process_max,
       ],
     );
     const { rows } = await pool.query<{ id: string; attemptNo: number; classId: string | null }>(
@@ -200,6 +210,7 @@ export function gameRoutes({ pool, timeZone = 'Asia/Bangkok' }: AppOptions): Rou
         last: { ...last.result, finished_at: local(last) },
         history: mine.slice(-HISTORY_LIMIT).map((a) => ({
           total: a.total, stars: a.stars, passed: a.passed, correctness: a.correctness, process: a.process, time: a.timeScore,
+          correctness_max: a.correctnessMax, process_max: a.processMax,
           elapsed_sec: a.elapsedSec, decisions_correct: a.decisionsCorrect, decisions_total: a.decisionsTotal,
           mistakes: a.mistakes, finished_at: local(a), step_times: a.stepTimes, mistake_log: a.mistakeLog,
         })),
@@ -277,7 +288,7 @@ export function gameRoutes({ pool, timeZone = 'Asia/Bangkok' }: AppOptions): Rou
       rows = attempts.map((a) => [
         ...personCells(byId.get(a.studentId)),
         cell(a.level), cell(a.attemptNo), cell(toLocal(a.finishedAt)), cell(a.elapsedSec),
-        cell(a.total), cell(a.correctness), cell(a.process), cell(a.timeScore), cell(a.stars), cell(a.passed ? H.yes : H.no),
+        cell(a.total), cell(a.correctness), cell(a.correctnessMax), cell(a.process), cell(a.processMax), cell(a.timeScore), cell(a.stars), cell(a.passed ? H.yes : H.no),
         cell(a.decisionsCorrect), cell(a.decisionsTotal), cell(a.checkCount), cell(a.mistakes.join(' | ')),
       ]);
     } else {
@@ -323,7 +334,7 @@ const HEADERS = {
   th: {
     person: ['รหัสนักศึกษา', 'ชื่อ', 'นามสกุล', 'อีเมล'],
     levelSummary: ['ด่าน {n} ครั้งแรก', 'ด่าน {n} ดีที่สุด', 'ด่าน {n} ล่าสุด', 'ด่าน {n} จำนวนครั้ง'],
-    attempt: ['ด่าน', 'ครั้งที่', 'วันเวลาจบ', 'เวลาที่ใช้ (วินาที)', 'คะแนนรวม (100)', 'ความถูกต้อง (30)', 'กระบวนการ (50)', 'เวลา (20)',
+    attempt: ['ด่าน', 'ครั้งที่', 'วันเวลาจบ', 'เวลาที่ใช้ (วินาที)', 'คะแนนรวม (100)', 'ความถูกต้อง', 'ความถูกต้อง (เต็ม)', 'กระบวนการ', 'กระบวนการ (เต็ม)', 'เวลา (20)',
       'ดาว', 'ผ่าน', 'ตัดสินใจถูก', 'ตัดสินใจทั้งหมด', 'จำนวนครั้งที่ตรวจ', 'จุดที่ผิดพลาด'],
     step: ['ด่าน', 'ครั้งที่', 'วันเวลาจบ', 'ขั้นที่', 'ชื่อขั้น', 'วินาทีที่ใช้', 'จำนวนจุดที่ผิด', 'จุดที่ผิด'],
     yes: 'ผ่าน',
@@ -334,7 +345,7 @@ const HEADERS = {
   en: {
     person: ['Student ID', 'First name', 'Last name', 'Email'],
     levelSummary: ['Level {n} first', 'Level {n} best', 'Level {n} last', 'Level {n} attempts'],
-    attempt: ['Level', 'Attempt', 'Finished', 'Time taken (s)', 'Total (100)', 'Correctness (30)', 'Process (50)', 'Time (20)',
+    attempt: ['Level', 'Attempt', 'Finished', 'Time taken (s)', 'Total (100)', 'Correctness', 'Correctness (max)', 'Process', 'Process (max)', 'Time (20)',
       'Stars', 'Passed', 'Right decisions', 'All decisions', 'Checks', 'Mistakes'],
     step: ['Level', 'Attempt', 'Finished', 'Step', 'Step name', 'Seconds', 'Mistakes in step', 'What went wrong'],
     yes: 'yes',

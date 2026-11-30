@@ -46,7 +46,7 @@ async function classWithStudent() {
   return { t, s, cls };
 }
 
-const send = (s: Agent, level: number, r = result(), extra: Record<string, unknown> = {}) =>
+const send = (s: Agent, level: number, r: Record<string, unknown> = result(), extra: Record<string, unknown> = {}) =>
   s.post('/api/game/attempts').send({ clientId: cid(), level, result: r, ...extra });
 
 describe('game sends attempts', () => {
@@ -76,6 +76,25 @@ describe('game sends attempts', () => {
     await send(s, 1, { ...result(), stars: 4 }).expect(400);
     await send(s, 1, { ...result(), correctness: 31, total: 86 }).expect(400);
     await send(s, 7).expect(400);
+  });
+
+  test('a level with its own maxima (Level 3: correctness 10, process 70)', async () => {
+    const { t, s, cls } = await classWithStudent();
+    const l3 = { ...result(10, 66, 20), correctness_max: 10, process_max: 70 };
+    await send(s, 3, l3).expect(201);
+    const { rows } = await db.query('SELECT correctness, correctness_max, process, process_max FROM game_attempts WHERE level = 3');
+    assert.deepEqual(rows[0], { correctness: 10, correctness_max: 10, process: 66, process_max: 70 });
+    // Over this result's own maximum, or maxima that do not leave 20 for time.
+    await send(s, 3, { ...result(11, 60, 20), correctness_max: 10, process_max: 70 }).expect(400);
+    await send(s, 3, { ...result(10, 60, 20), correctness_max: 10, process_max: 60 }).expect(400);
+    // Without maxima (older games): 30 / 50, so a process of 66 is too much.
+    await send(s, 3, result(10, 66, 20)).expect(400);
+    const studentId = (await t.get(`/api/classes/${cls.id}/game-results`).expect(200)).body.students[0].id;
+    const [attempt] = (await t.get(`/api/classes/${cls.id}/game-attempts?studentId=${studentId}`).expect(200)).body.attempts;
+    assert.equal(attempt.correctnessMax, 10, 'teachers get the maxima with the attempt');
+    assert.equal(attempt.processMax, 70);
+    const back = (await s.get('/api/game/progress').expect(200)).body.progress['3'];
+    assert.equal(back.history[0].process_max, 70);
   });
 
   test('only logged-in students with a profile can send', async () => {
@@ -196,8 +215,8 @@ describe('CSV export', () => {
     const lines = await csv(t, cls.id, 'type=attempts');
     assert.equal(lines.length, 3);
     assert.match(lines[0], /^รหัสนักศึกษา,ชื่อ,นามสกุล,อีเมล,ด่าน,ครั้งที่,วันเวลาจบ/);
-    assert.match(lines[1], /^"=""\d{13}""",สมชาย,ใจดี,s@test\.ac\.th,1,1,\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2},312\.4,75,20,40,15,3,ผ่าน,8,10,3,ตั้ง Gateway ผิด$/);
-    assert.match(lines[2], /,1,2,.*,100,30,50,20,4,ผ่าน,/);
+    assert.match(lines[1], /^"=""\d{13}""",สมชาย,ใจดี,s@test\.ac\.th,1,1,\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2},312\.4,75,20,30,40,50,15,3,ผ่าน,8,10,3,ตั้ง Gateway ผิด$/);
+    assert.match(lines[2], /,1,2,.*,100,30,30,50,50,20,4,ผ่าน,/);
   });
 
   test('steps: one row per step, mistakes put on their step', async () => {

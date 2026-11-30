@@ -268,7 +268,7 @@ function AttemptsDialog({ classId, student, onClose }: { classId: string; studen
             </div>
             <p className="muted small">
               {formatDate(a.finishedAt, lang)} · {t('game.timeTaken', { time: duration(a.elapsedSec) })} ·{' '}
-              {t('game.parts', { c: a.correctness, p: a.process, t: a.timeScore })} ·{' '}
+              {t('game.parts', { c: a.correctness, cm: a.correctnessMax, p: a.process, pm: a.processMax, t: a.timeScore })} ·{' '}
               {t('game.decisions', { a: a.decisionsCorrect, b: a.decisionsTotal })}
               {a.checkCount !== null && <> · {t('game.checks', { n: a.checkCount })}</>}
             </p>

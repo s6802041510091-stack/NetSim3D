@@ -97,5 +97,25 @@
   "%s: เลือกสถานะผิด — เครื่องนี้%s": "%s: wrong status — this computer is %s",
   "ปกติ ติดต่อ Default Gateway ได้": "normal and reaches the Default Gateway",
   "ผิดปกติ ติดต่อ Default Gateway ไม่ได้": "faulty and cannot reach the Default Gateway",
-  "พยายามเปลี่ยนแปลงระบบ (%s) — ภารกิจนี้ให้ตรวจและบันทึกเท่านั้น": "Tried to change the system (%s) — this mission is to check and record only"
+  "พยายามเปลี่ยนแปลงระบบ (%s) — ภารกิจนี้ให้ตรวจและบันทึกเท่านั้น": "Tried to change the system (%s) — this mission is to check and record only",
+
+  "ทุกเครื่องในห้องออกอินเทอร์เน็ตผ่าน Router และ DNS ชุดเดียวกัน จึงตรวจครั้งเดียวที่เครื่องนี้": "Every computer in the room reaches the Internet through the same router and DNS, so this check is done once, here.",
+  "tracert: IP ของ hop แรก": "tracert: IP of the first hop",
+  "พิมพ์ตามผลคำสั่ง tracert": "Type it from the tracert output",
+  "nslookup: IPv4 ของ www.google.com": "nslookup: IPv4 of www.google.com",
+  "พิมพ์ตามผลคำสั่ง nslookup": "Type it from the nslookup output",
+  "ใช้ tracert ไปยังเว็บไซต์": "run tracert to a website",
+  "ใช้ nslookup": "run nslookup",
+  "กรอกค่าให้ครบ 2 ช่อง": "fill in both fields",
+  "ผลการตรวจรับการเชื่อมต่อเครือข่ายห้องคอมพิวเตอร์ (ตรวจด้วย ipconfig, ping, tracert และ nslookup)": "Computer Room network acceptance check results (checked with ipconfig, ping, tracert and nslookup)",
+  "การออกอินเทอร์เน็ตของห้อง (ตรวจที่ TEACHER-PC)": "The room's way out to the Internet (checked at TEACHER-PC)",
+  "หัวหน้างาน Data Center|ที่**เครื่องครู** ให้ตรวจ**การออกอินเทอร์เน็ต**ของห้องด้วย ใช้ **tracert** ดูเส้นทางไปยัง **www.google.com** และ **nslookup** ถาม IP ของเว็บนั้น ตรวจ**ครั้งเดียว**พอ เพราะทุกเครื่องในห้องใช้ Router และ DNS ชุดเดียวกัน": "Data Center Supervisor|At the **teacher PC**, also check the room's **way out to the Internet**: use **tracert** to see the route to **www.google.com** and **nslookup** to ask for its IP address. **Once** is enough, because every computer in the room uses the same router and DNS.",
+  "ด่านที่ 3  ·  ตรวจรับการเชื่อมต่อเครือข่าย — ipconfig, ping, tracert และ nslookup": "Level 3  ·  Network Acceptance Check — ipconfig, ping, tracert and nslookup",
+  "ตรวจการออกอินเทอร์เน็ตที่เครื่องครู (tracert / nslookup)": "Check the way out to the Internet at the teacher PC (tracert / nslookup)",
+  "ที่เครื่องครู ใช้ tracert และ nslookup ไปยัง www.google.com แล้วกรอกใบตรวจหน้าตรวจการออกอินเทอร์เน็ต": "At the teacher PC, run tracert and nslookup to www.google.com, then fill in the checklist's Internet check page",
+  "แนบผลตรวจการออกอินเทอร์เน็ตแล้ว": "Internet check attached",
+  " ส่วนการออกอินเทอร์เน็ตตรวจด้วย tracert และ nslookup ที่เครื่องครูแล้วครับ": " I also checked the way out to the Internet with tracert and nslookup at the teacher PC.",
+  "tracert: hop แรก (Router)": "tracert: first hop (router)",
+  "nslookup: IP ของ www.google.com": "nslookup: IP of www.google.com",
+  "ยังไม่ได้แนบ": "Not attached"
 }

@@ -5,12 +5,14 @@ extends Node
 ##   1. talk to the Data Center supervisor -> "ได้รับภารกิจ", the timer starts
 ##   2. computer room: on each of the three sample computers run ipconfig and
 ##      ping the Default Gateway, type the values into the checklist and
-##      attach the row once (Mission03Checklist)
-##   3. all three attached -> Network Inspection Report -> confirm
+##      attach the row once (Mission03Checklist); at the teacher's computer
+##      also check the room's way out to the Internet once: tracert and
+##      nslookup to www.google.com (the checklist's second page)
+##   3. all attached -> Network Inspection Report -> confirm
 ##   4. take the report back to the supervisor -> score (Mission03State) -> summary
 ## Inspect only (ภารกิจ/ด่าน_03/README.md): trying to change the system
-## costs 5 points the first time and is always blocked; commands outside the
-## task (tracert, netstat, ...) only get a notice.
+## costs points the first time and is always blocked; commands outside the
+## task (netstat, arp, ...) only get a notice.
 
 signal briefed
 signal row_attached(host: String)
@@ -30,6 +32,7 @@ const BRIEFING := [
 	"หัวหน้างาน Data Center|การติดตั้งเครือข่ายในห้องคอมพิวเตอร์เสร็จเรียบร้อยแล้ว ก่อนเปิดให้ครูและนักเรียนใช้งาน เราต้อง**ตรวจรับการเชื่อมต่อ**ก่อน",
 	"หัวหน้างาน Data Center|ให้คุณสุ่มตรวจคอมพิวเตอร์ตัวอย่าง **3 เครื่อง** ในห้องคอม คือ**เครื่องครู** **เครื่องนักเรียนหน้าห้อง** และ**เครื่องนักเรียนหลังห้อง**",
 	"หัวหน้างาน Data Center|ใช้คำสั่ง **ipconfig** ดูข้อมูลเครือข่าย แล้วใช้ **ping** ตรวจว่าเครื่องติดต่อ **Default Gateway** ของเครื่องนั้นได้ไหม จากนั้นบันทึกผลลง**ใบตรวจ**ตามที่พบจริง",
+	"หัวหน้างาน Data Center|ที่**เครื่องครู** ให้ตรวจ**การออกอินเทอร์เน็ต**ของห้องด้วย ใช้ **tracert** ดูเส้นทางไปยัง **www.google.com** และ **nslookup** ถาม IP ของเว็บนั้น ตรวจ**ครั้งเดียว**พอ เพราะทุกเครื่องในห้องใช้ Router และ DNS ชุดเดียวกัน",
 	"หัวหน้างาน Data Center|ถ้าพบความผิดปกติให้**บันทึกไว้ก่อน** **ห้ามเปลี่ยนค่า ถอดสาย หรือรีสตาร์ต**อุปกรณ์ เพราะเราจะนำผลไปวิเคราะห์ในขั้นตอนถัดไป",
 	"คุณ|รับทราบครับ ผมจะตรวจสอบและบันทึกผลโดยไม่เปลี่ยนแปลงระบบ",
 ]
@@ -67,11 +70,12 @@ const OFF_TASK_MESSAGE := "คำสั่งนี้ไม่ใช่ภา�
 const HARM_COMMANDS := ["netsh", "shutdown", "network_edit", "unplug_cable"]
 const HARM_IPCONFIG := ["/release", "/release6", "/renew", "/renew6"]
 ## Real commands that are not part of this task: a notice only.
-const OFF_TASK_COMMANDS := ["tracert", "pathping", "netstat", "nslookup", "arp", "route", "getmac", "telnet", "ftp", "nbtstat"]
+const OFF_TASK_COMMANDS := ["pathping", "netstat", "arp", "route", "getmac", "telnet", "ftp", "nbtstat"]
 const RECEIVED := "ได้รับภารกิจ: ตรวจรับการเชื่อมต่อเครือข่ายห้องคอมพิวเตอร์"
-const SUMMARY_TITLE := "ด่านที่ 3  ·  ตรวจรับการเชื่อมต่อเครือข่าย — ipconfig และ ping"
-## Time score (placeholder until play-testing): full up to 8 min, 0 at 20 min.
-const TIME_FULL_SEC := 480.0
+const SUMMARY_TITLE := "ด่านที่ 3  ·  ตรวจรับการเชื่อมต่อเครือข่าย — ipconfig, ping, tracert และ nslookup"
+## Time score (placeholder until play-testing): full up to 9 min (one more
+## for the Internet check), 0 at 20 min.
+const TIME_FULL_SEC := 540.0
 const TIME_ZERO_SEC := 1200.0
 
 enum Stage { BRIEFING, INSPECT, RETURN, DONE }
@@ -144,6 +148,7 @@ func _ready() -> void:
 	add_child(checklist)
 	checklist.setup(state)
 	checklist.attached.connect(_on_attached)
+	checklist.net_attached.connect(_on_net_attached)
 	checklist.side_panel.collapsed_changed.connect(func(_folded: bool):
 		if checklist.is_open():
 			hud.right_inset = checklist.side_panel.covered_width())
@@ -167,6 +172,8 @@ func _ready() -> void:
 			desktop.command_guard = guard
 			desktop.command_run.connect(_on_command_run)
 			desktop.ping_done.connect(_on_ping_done)
+			desktop.trace_done.connect(_on_trace_done)
+			desktop.lookup_done.connect(_on_lookup_done)
 			desktop.desktop_ready.connect(_on_desktop_ready)
 			desktop.visibility_changed.connect(_on_desktop_visibility)
 	unplug_spot = InteractSpot.new()
@@ -213,6 +220,7 @@ const STEPS := [
 	"รับภารกิจจากหัวหน้างาน Data Center",
 	"ขอใช้เครื่องครูจากครูประจำห้องคอมพิวเตอร์",
 	"ตรวจคอมพิวเตอร์ครู (TEACHER-PC)",
+	"ตรวจการออกอินเทอร์เน็ตที่เครื่องครู (tracert / nslookup)",
 	"ตรวจคอมพิวเตอร์นักเรียนหน้าห้อง (PC-R1-L1)",
 	"ตรวจคอมพิวเตอร์นักเรียนหลังห้อง (PC-R5-R2)",
 	"ยืนยัน Network Inspection Report",
@@ -249,6 +257,7 @@ const STEP_HINTS := [
 	"ไปที่ห้อง IT Support มองที่หัวหน้างานแล้วกด E",
 	"ครูประจำห้องกำลังใช้เครื่องครูอยู่ ไปที่ห้องคอมพิวเตอร์ มองที่ครูแล้วกด E",
 	"ไปที่เครื่องในห้องคอมพิวเตอร์ กด E เพื่อนั่ง ใช้ ipconfig และ ping แล้วกรอกใบตรวจ",
+	"ที่เครื่องครู ใช้ tracert และ nslookup ไปยัง www.google.com แล้วกรอกใบตรวจหน้าตรวจการออกอินเทอร์เน็ต",
 	"ไปที่เครื่องในห้องคอมพิวเตอร์ กด E เพื่อนั่ง ใช้ ipconfig และ ping แล้วกรอกใบตรวจ",
 	"ไปที่เครื่องในห้องคอมพิวเตอร์ กด E เพื่อนั่ง ใช้ ipconfig และ ping แล้วกรอกใบตรวจ",
 	"ตรวจความครบถ้วนของรายงาน แล้วกดยืนยันรายงาน",
@@ -263,6 +272,8 @@ func _show_steps() -> void:
 	var done := [stage != Stage.BRIEFING, _teacher_met]
 	for host: String in Mission03State.TARGETS:
 		done.append(state.records.has(host))
+		if host == Mission03State.NET_HOST:
+			done.append(state.net_attached())
 	done.append(state.report_confirmed)
 	done.append(false)
 	var step_list := ObjectiveHUD.from_done(STEPS, done)
@@ -293,9 +304,13 @@ func _refresh_inspect() -> void:
 		marker.clear()
 
 
+## The computer whose turn it is (the teacher's stays the target until its
+## Internet check is attached too).
 func next_target() -> String:
 	for host: String in Mission03State.TARGETS:
 		if not state.records.has(host):
+			return host
+		if host == Mission03State.NET_HOST and not state.net_attached():
 			return host
 	return ""
 
@@ -361,14 +376,19 @@ func _on_desktop_ready() -> void:
 	if stage == Stage.INSPECT and state.all_attached() and not state.report_confirmed and host in Mission03State.TARGETS:
 		report.open(state)
 		return
-	if stage != Stage.INSPECT or not host in Mission03State.TARGETS or state.records.has(host):
+	if stage != Stage.INSPECT or not host in Mission03State.TARGETS:
 		return
 	var next := next_target()
+	if state.records.has(host) and host != next:
+		return
 	if host != next:
 		Sound.play("wrong")
 		hud.show_toast("ตรวจตามลำดับ: ตรวจ%s (%s) ก่อน" % [Mission03State.TITLES[next], next], 4.0)
 		return
-	checklist.open(host)
+	if state.records.has(host):
+		checklist.open_net(host)
+	else:
+		checklist.open(host)
 	# Keep the objective tab and new windows clear of the checklist.
 	hud.right_inset = checklist.side_panel.covered_width()
 	manager.desktop.reserved_right = checklist.side_panel.covered_width()
@@ -404,9 +424,36 @@ func _on_ping_done(target: String, _address: String, _received: int) -> void:
 	checklist.refresh()
 
 
+## A finished tracert / nslookup at the teacher's computer (the Internet check).
+func _on_trace_done(_target: String, address: String, reached: bool, _first_hop: String) -> void:
+	if stage == Stage.INSPECT:
+		state.note_tracert(_current_host(), address, reached)
+		checklist.refresh()
+
+
+func _on_lookup_done(_name: String, address: String) -> void:
+	if stage == Stage.INSPECT:
+		state.note_nslookup(_current_host(), address)
+		checklist.refresh()
+
+
 func _on_attached(host: String) -> void:
 	row_attached.emit(host)
 	hud.show_toast("แนบผลการตรวจ %s แล้ว (%d/3)" % [host, state.records.size()], 3.0)
+	if host == Mission03State.NET_HOST and not state.net_attached():
+		# Same computer: its second page, the room's way out to the Internet.
+		checklist.open_net(host)
+		_refresh_inspect()
+		return
+	_refresh_inspect()
+	if state.all_attached():
+		checklist.close()
+		hud.right_inset = 0.0
+		report.open(state)
+
+
+func _on_net_attached() -> void:
+	hud.show_toast("แนบผลตรวจการออกอินเทอร์เน็ตแล้ว", 3.0)
 	_refresh_inspect()
 	if state.all_attached():
 		checklist.close()
@@ -534,8 +581,10 @@ func report_lines() -> PackedStringArray:
 		# Names are translated one by one; the joined list has no catalog entry.
 		var joiner := GameLocale.text(" และ")
 		said += "%sทำงานปกติ แต่%sไม่สามารถติดต่อ Default Gateway ได้ครับ" % [joiner.join(normal), joiner.join(abnormal)]
+	if state.net_attached():
+		said += " ส่วนการออกอินเทอร์เน็ตตรวจด้วย tracert และ nslookup ที่เครื่องครูแล้วครับ"
 	var lines := PackedStringArray(["คุณ|" + said])
-	var all_right := true
+	var all_right := state.first_hop_right() and state.site_ip_right()
 	for host: String in Mission03State.TARGETS:
 		all_right = all_right and state.row_right(host)
 	if all_right:
@@ -596,6 +645,7 @@ func finish(player: Node = null) -> MissionScore:
 	score = state.mission_score(elapsed_sec, TIME_FULL_SEC, TIME_ZERO_SEC)
 	var record := GameProgress.record_attempt(LEVEL, score, {"step_times": hud.step_report(), "mistake_log": hud.mistake_report(score.mistakes),
 		"records": state.records.duplicate(true), "activity": state.activity.duplicate(true),
+		"net_record": state.net_record.duplicate(), "net_activity": state.net_activity.duplicate(),
 		"altered": state.altered, "harm_attempts": Array(state.harm_attempts)})
 	_enter(Stage.DONE)
 	if player and player.has_method("set_controls_locked"):
@@ -616,10 +666,19 @@ func finish(player: Node = null) -> MissionScore:
 		["ping ไปที่ Default Gateway", "%d จาก 3 เครื่อง" % pings_ok],
 		["บันทึก IP / Subnet Mask / Gateway", "ถูก %d จาก 3 เครื่อง" % values_ok],
 		["ตัดสินสถานะปกติ / ผิดปกติ", "ถูก %d จาก 3 เครื่อง" % status_ok],
+		["tracert: hop แรก (Router)", _net_result(state.tracert_right(), "first_hop")],
+		["nslookup: IP ของ www.google.com", _net_result(state.nslookup_right(), "site_ip")],
 		["เปลี่ยนแปลงระบบระหว่างตรวจ", "ไม่มี" if not state.altered else "มี (%s)" % state.harm_attempts[0]],
 	])
 	finished.emit(score)
 	return score
+
+
+## A summary value for one Internet-check field: right or not, and what was written.
+func _net_result(right: bool, key: String) -> String:
+	if not state.net_attached():
+		return "ยังไม่ได้แนบ"
+	return ("ถูก (บันทึก %s)" if right else "ไม่ถูก (บันทึก %s)") % state.net_record.get(key, "-")
 
 
 func _say(player: Node, speaker: Node3D, lines: PackedStringArray, unlock_after: bool = true) -> void:

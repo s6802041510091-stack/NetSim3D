@@ -89,6 +89,9 @@ export type GameAttempt = {
   total: number;
   correctness: number;
   process: number;
+  /** This level's maxima (Level 3: 10 / 70; others 30 / 50). */
+  correctnessMax: number;
+  processMax: number;
   timeScore: number;
   stars: number;
   passed: boolean;
