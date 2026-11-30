@@ -100,6 +100,19 @@ func _run() -> void:
 	mission.checklist.fill("192.168.1.5", "255.255.255.0", "192.168.1.1", Mission03State.REPLY, Mission03State.NORMAL)
 	await _shot("m3_05_teacher_pc_checklist")
 	mission.checklist.attach()
+	# The checklist's second page: the room's way out to the Internet.
+	await create_timer(0.3).timeout
+	await _shot("m3_05c_internet_page")
+	desktop._on_cmd_submitted("cls")
+	desktop._on_cmd_submitted("tracert www.google.com")
+	await create_timer(DesktopOS.TRACE_HOP_TIME * 7 + 0.5).timeout
+	await _shot("m3_05d_tracert")
+	desktop._on_cmd_submitted("cls")
+	desktop._on_cmd_submitted("nslookup www.google.com")
+	await create_timer(0.8).timeout
+	mission.checklist.fill_net("192.168.1.1", "142.250.199.14")
+	await _shot("m3_05e_nslookup_filled")
+	mission.checklist.attach()
 	await _close_pc(manager)
 	await _shot("m3_06_tracker_step3")
 

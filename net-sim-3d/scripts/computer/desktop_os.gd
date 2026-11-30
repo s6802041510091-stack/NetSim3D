@@ -14,6 +14,11 @@ signal app_opened(app_id: String, app: Node)
 signal command_run(line: String)
 ## A ping finished: what was typed, the address pinged and the replies (0-4).
 signal ping_done(target: String, address: String, received: int)
+## A tracert finished: what was typed, the address traced ("" when the name
+## could not be resolved), whether it got there and the first hop's address.
+signal trace_done(target: String, address: String, reached: bool, first_hop: String)
+## An nslookup finished: the name asked and the IPv4 address answered ("" when none).
+signal lookup_done(name: String, address: String)
 ## The simulated web browser loaded a page (Mission 4): ok = it opened.
 signal page_opened(url: String, ok: bool)
 ## The Mail app showed a message (Mission 6): its index in station.mail.
@@ -1241,7 +1246,7 @@ func run_command(line: String) -> void:
 	command_run.emit(line.strip_edges())
 	match command:
 		"help":
-			_cmd_print("คำสั่งที่ใช้ได้:\n  ipconfig [/all]   ดูการตั้งค่า IP\n  ping <IP|ชื่อเครื่อง>  ทดสอบการเชื่อมต่อ\n  hostname          ดูชื่อเครื่อง\n  cls               ล้างหน้าจอ\n  exit              ปิดหน้าต่าง\n")
+			_cmd_print("คำสั่งที่ใช้ได้:\n  ipconfig [/all]   ดูการตั้งค่า IP\n  ping <IP|ชื่อเครื่อง>  ทดสอบการเชื่อมต่อ\n  tracert <ชื่อเว็บ|IP>  ดูเส้นทางไปยังปลายทาง\n  nslookup <ชื่อเว็บ>   ถามหมายเลข IP จาก DNS\n  hostname          ดูชื่อเครื่อง\n  cls               ล้างหน้าจอ\n  exit              ปิดหน้าต่าง\n")
 		"ipconfig":
 			_cmd_ipconfig(args.size() > 0 and args[0].to_lower() == "/all")
 		"hostname":
@@ -1255,6 +1260,21 @@ func run_command(line: String) -> void:
 				_cmd_print("วิธีใช้: ping <IP address หรือ ชื่อเครื่อง>\n")
 			else:
 				_cmd_ping(args[0])
+		"tracert":
+			# Options such as -d come before the target, as on Windows.
+			var trace_target := ""
+			for arg: String in args:
+				if not arg.begins_with("-") and not arg.begins_with("/"):
+					trace_target = arg
+			if trace_target == "":
+				_cmd_print("วิธีใช้: tracert <ชื่อเว็บไซต์ หรือ IP address>\n")
+			else:
+				_cmd_tracert(trace_target)
+		"nslookup":
+			if args.is_empty():
+				_cmd_print("วิธีใช้: nslookup <ชื่อเว็บไซต์>\n")
+			else:
+				_cmd_nslookup(args[0])
 		_:
 			_cmd_print("'%s' is not recognized as an internal or external command.\n" % parts[0])
 
@@ -1377,3 +1397,120 @@ func _cmd_ping(target: String) -> void:
 		stats += "\nApproximate round trip times in milli-seconds:\n    Minimum = %dms, Maximum = %dms, Average = %dms" % [times.min(), times.max(), roundi(float(total) / times.size())]
 	_cmd_print(stats + "\n")
 	ping_done.emit(target, address, received)
+
+
+# ---------------------------------------------------------------- tracert / nslookup
+## The Internet as these two commands see it (fixed numbers, like the IPv4
+## settings): websites DNS knows, the DNS server's own name and the path past
+## the school's Router: the ISP's carrier-grade NAT (100.64.0.0/10), its core
+## (10.x) and transit hops from the documentation ranges (RFC 5737), so none
+## of them is a real network.
+const WEB_HOSTS := {
+	"www.google.com": ["142.250.199.14", "2404:6800:4001:80d::2004"],
+	"google.com": ["142.250.199.14", "2404:6800:4001:80d::200e"],
+}
+const DNS_NAMES := {"8.8.8.8": "dns.google"}
+const ISP_HOPS := ["100.64.0.1", "10.120.8.1", "203.0.113.17", "203.0.113.42", "198.51.100.9"]
+## Seconds between tracert lines (Windows waits for three probes per hop).
+const TRACE_HOP_TIME := 0.35
+
+
+## True when this computer can reach past its own cable (DNS, the Internet).
+func _link_ok() -> bool:
+	return station.network_connected and not station.link_fault
+
+
+## The hops from this computer to `address`: one for the local network
+## (192.168.1.x), else the school's Router, the ISP and the destination.
+func trace_hops(address: String) -> PackedStringArray:
+	if address == station.ip_address or address == "127.0.0.1":
+		return PackedStringArray([address])
+	var prefix := station.ip_address.substr(0, station.ip_address.rfind(".") + 1)
+	if address.begins_with(prefix):
+		return PackedStringArray([address])
+	var hops := PackedStringArray([station.gateway])
+	hops.append_array(ISP_HOPS)
+	hops.append(address)
+	return hops
+
+
+## "  2     3 ms     2 ms     3 ms  100.64.0.1", columns as on Windows.
+static func trace_row(hop: int, times: Array, address: String) -> String:
+	var row := "%3d" % hop
+	for t: int in times:
+		row += "%6s ms" % ("<1" if t < 1 else str(t)) if t >= 0 else "     *   "
+	return row + ("  Request timed out." if times[0] < 0 else "  " + address)
+
+
+func _cmd_tracert(target: String) -> void:
+	var session := _session
+	var lower := target.to_lower()
+	var host: ComputerStation = manager.find_host(target) if manager else null
+	var address := ""
+	var name := ""
+	if target.is_valid_ip_address():
+		address = target
+	elif host != null:
+		address = host.ip_address
+		name = host.hostname
+	elif WEB_HOSTS.has(lower):
+		address = WEB_HOSTS[lower][0]
+		name = lower
+	# A name needs DNS (or the local network) to become an address.
+	if address == "" or (name != "" and not _link_ok()):
+		_cmd_print("Unable to resolve target system name %s.\n" % target)
+		trace_done.emit(target, "", false, "")
+		return
+	_cmd_print("\nTracing route to %s\nover a maximum of 30 hops:\n" % ("%s [%s]" % [name, address] if name != "" else address))
+	if not station.network_connected:
+		_cmd_print("  1  Transmit error: code 1231.\n\nTrace complete.\n")
+		trace_done.emit(target, address, false, "")
+		return
+	var hops := trace_hops(address)
+	var reachable := not station.link_fault and (host == null or (host.network_connected and not host.link_fault))
+	if not reachable:
+		# Nothing answers: every hop times out up to the limit, quickly here.
+		for hop in 30:
+			await get_tree().create_timer(0.06).timeout
+			if session != _session or _cmd_output == null:
+				return
+			_cmd_print(trace_row(hop + 1, [-1, -1, -1], ""))
+		_cmd_print("\nTrace complete.\n")
+		trace_done.emit(target, address, false, "")
+		return
+	for i in hops.size():
+		await get_tree().create_timer(TRACE_HOP_TIME).timeout
+		if session != _session or _cmd_output == null:
+			return
+		var base := 0 if i == 0 else 2 + i * 2
+		var times := []
+		for probe in 3:
+			times.append(0 if i == 0 else base + randi_range(-1, 1))
+		_cmd_print(trace_row(i + 1, times, hops[i]))
+	_cmd_print("\nTrace complete.\n")
+	trace_done.emit(target, address, true, hops[0])
+
+
+func _cmd_nslookup(target: String) -> void:
+	var session := _session
+	var lower := target.to_lower()
+	var server := station.dns_server
+	await get_tree().create_timer(0.4).timeout
+	if session != _session or _cmd_output == null:
+		return
+	if not _link_ok():
+		_cmd_print("DNS request timed out.\n    timeout was 2 seconds.\nServer:  UnKnown\nAddress:  %s\n\nDNS request timed out.\n    timeout was 2 seconds.\n*** Request to UnKnown timed-out\n" % server)
+		lookup_done.emit(target, "")
+		return
+	var server_name: String = DNS_NAMES.get(server, "UnKnown")
+	var out := "Server:  %s\nAddress:  %s\n\n" % [server_name, server]
+	var answer := ""
+	if WEB_HOSTS.has(lower):
+		answer = WEB_HOSTS[lower][0]
+		out += "Non-authoritative answer:\nName:    %s\nAddresses:  %s\n          %s\n" % [lower, WEB_HOSTS[lower][1], answer]
+	elif DNS_NAMES.has(target):
+		out += "Name:    %s\nAddress:  %s\n" % [DNS_NAMES[target], target]
+	else:
+		out += "*** %s can't find %s: Non-existent domain\n" % [server_name, target]
+	_cmd_print(out)
+	lookup_done.emit(target, answer)

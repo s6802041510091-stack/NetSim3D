@@ -174,8 +174,8 @@ static func build_level(body: VBoxContainer, level: int) -> void:
 	var last: Dictionary = attempts[attempts.size() - 1]
 	var last_ok := bool(last.get("passed", false))
 	var result_box := _section(body, "ผลครั้งล่าสุด", PASS if last_ok else FAIL, thai_date(String(last.get("finished_at", ""))))
-	_part(result_box, "ความถูกต้องของผลงาน", int(last.get("correctness", 0)), MissionScore.CORRECTNESS_MAX)
-	_part(result_box, "กระบวนการทำงาน", int(last.get("process", 0)), MissionScore.PROCESS_MAX)
+	_part(result_box, "ความถูกต้องของผลงาน", int(last.get("correctness", 0)), int(last.get("correctness_max", MissionScore.CORRECTNESS_MAX)))
+	_part(result_box, "กระบวนการทำงาน", int(last.get("process", 0)), int(last.get("process_max", MissionScore.PROCESS_MAX)))
 	_part(result_box, "ประสิทธิภาพด้านเวลา", int(last.get("time", 0)), MissionScore.TIME_MAX)
 	var facts := HBoxContainer.new()
 	facts.add_theme_constant_override("separation", 12)

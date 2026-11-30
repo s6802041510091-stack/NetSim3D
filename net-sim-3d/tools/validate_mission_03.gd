@@ -46,11 +46,24 @@ func _test_rules() -> void:
 	s.attach("PC-R1-L1", "192.168.1.11(Preferred)", "255.255.255.0", "192.168.1.1", "reply", "normal")
 	s.attach("PC-R5-R2", "192.168.1.30", "255.255.255.0", "192.168.1.1", "timeout", "abnormal")
 	_check(not s.attach("PC-R5-R2", "x", "x", "x", "reply", "normal"), "a row is attached once")
-	var full := s.mission_score(60.0, 480.0, 1200.0)
-	_check(full.correctness == 30 and full.process == 50 and full.time == 20 and full.mistakes.is_empty(), "perfect run: 30 / 50 / 20 (%d/%d/%d)" % [full.correctness, full.process, full.time])
+	# The Internet check at the teacher's computer (once).
+	_check(not s.all_attached() and not s.ready_to_attach_net(), "rows alone are not the whole report: the Internet check is still open")
+	s.note_tracert("PC-R1-L1", "142.250.199.14", true)
+	_check(not s.net_activity["tracert"], "tracert on another computer does not count")
+	s.note_tracert("TEACHER-PC", "192.168.1.1", true)
+	_check(not s.net_activity["tracert"], "tracert to the gateway is not the way out to the Internet")
+	s.note_tracert("TEACHER-PC", "142.250.199.14", true)
+	s.note_nslookup("TEACHER-PC", "")
+	_check(s.net_activity["tracert"] and not s.net_activity["nslookup"], "tracert to a website counts; an nslookup without an answer does not")
+	s.note_nslookup("TEACHER-PC", "142.250.199.14")
+	_check(s.ready_to_attach_net() and s.attach_net(" 192.168.1.1 ", "142.250.199.14") and not s.attach_net("x", "x") and s.all_attached(), "Internet check attached once; report complete")
+	var full := s.mission_score(60.0, 540.0, 1200.0)
+	_check(full.correctness == 10 and full.process == 70 and full.time == 20 and full.total() == 100 and full.mistakes.is_empty(), "perfect run: 10 / 70 / 20 (%d/%d/%d) %s" % [full.correctness, full.process, full.time, full.mistakes])
+	_check(full.correctness_max == 10 and full.process_max == 70 and full.to_dict()["process_max"] == 70, "the result carries this level's maxima (10 / 70)")
+	_check(MissionScore.compute(30, 1, 1, 0.0, 1.0, 2.0).process_max == 50, "other levels keep 30 / 50")
 	_check(s.note_harm("netsh") and not s.note_harm("shutdown /r"), "harm counted once")
-	var harmed := s.mission_score(60.0, 480.0, 1200.0)
-	_check(harmed.process == 45 and harmed.correctness == 30, "harm costs 5 once (process %d)" % harmed.process)
+	var harmed := s.mission_score(60.0, 540.0, 1200.0)
+	_check(harmed.process == 66 and harmed.correctness == 10, "harm costs 4 once (process %d)" % harmed.process)
 
 	var w := Mission03State.new()
 	w.set_expected("TEACHER-PC", "192.168.1.5", "255.255.255.0", "192.168.1.1", true)
@@ -64,10 +77,14 @@ func _test_rules() -> void:
 	w.attach("TEACHER-PC", "192.168.1.5", "255.255.255.0", "192.168.1.1", "reply", "normal")
 	w.attach("PC-R1-L1", "192.168.1.11", "255.255.0.0", "192.168.1.1", "reply", "normal") # wrong mask
 	w.attach("PC-R5-R2", "192.168.1.30", "255.255.255.0", "192.168.1.1", "timeout", "normal") # wrong status
-	var part := w.mission_score(60.0, 480.0, 1200.0)
-	# correctness: only the teacher row -> 10. process: gw 2, values 2, status 2, safe 1 = 7 x 5 = 35.
-	_check(part.correctness == 10 and part.process == 35, "mistakes: correctness 10, process 35 (%d / %d)" % [part.correctness, part.process])
-	_check(part.mistakes.size() == 3, "3 mistake lines: %s" % [part.mistakes])
+	# Internet check: tracert run, first hop written wrong; nslookup never run, address right.
+	w.note_tracert("TEACHER-PC", "142.250.199.14", true)
+	w.attach_net("100.64.0.1", "142.250.199.14")
+	var part := w.mission_score(60.0, 540.0, 1200.0)
+	# correctness: the teacher row 2 + the website's address 2 = 4.
+	# process: gw 2, values 2, status 2 = 6 x 6 = 36, tracert (wrong hop) 0, nslookup (not run) 0, safe 4 -> 40.
+	_check(part.correctness == 4 and part.process == 40, "mistakes: correctness 4, process 40 (%d / %d)" % [part.correctness, part.process])
+	_check(part.mistakes.size() == 5, "5 mistake lines (3 rows, first hop, no nslookup): %s" % [part.mistakes])
 
 
 func _run() -> void:
@@ -139,7 +156,7 @@ func _run() -> void:
 	await create_timer(0.3).timeout
 	_check(mission.stage == Mission03Controller.Stage.INSPECT and mission._timing and not player.controls_locked, "inspecting, timer running, player free")
 	var steps := mission.hud.steps
-	_check(steps.size() == 7 and steps[0][1] == ObjectiveHUD.STEP_DONE and steps[1][1] == ObjectiveHUD.STEP_ACTIVE and steps[2][1] == ObjectiveHUD.STEP_TODO, "tracker: briefing done, 'ask the teacher' current, rest grey")
+	_check(steps.size() == 8 and steps[3][0].contains("tracert") and steps[0][1] == ObjectiveHUD.STEP_DONE and steps[1][1] == ObjectiveHUD.STEP_ACTIVE and steps[2][1] == ObjectiveHUD.STEP_TODO, "tracker: briefing done, 'ask the teacher' current, rest grey")
 	_check(mission.marker.target == teacher, "arrow on the teacher at his PC")
 
 	# The teacher: greeting, then he gets up and leaves for the teachers' room.
@@ -177,8 +194,8 @@ func _run() -> void:
 	var cmd_window: Control = desktop._windows["cmd"]
 	_check(cmd_window.position.x + cmd_window.size.x <= 1280 - desktop.reserved_right + 1, "Command Prompt opens left of the checklist (right edge %.0f)" % (cmd_window.position.x + cmd_window.size.x))
 	_check(desktop._cmd_input.placeholder_text.find("192.168.1.1") == -1, "Command Prompt hint does not give the gateway")
-	desktop.run_command("tracert 192.168.1.1")
-	_check(desktop._cmd_output.get_parsed_text().contains(mission.OFF_TASK_MESSAGE) and not mission.state.altered, "tracert: off-task notice, no penalty")
+	desktop.run_command("netstat")
+	_check(desktop._cmd_output.get_parsed_text().contains(mission.OFF_TASK_MESSAGE) and not mission.state.altered, "netstat: off-task notice, no penalty")
 	desktop.run_command("ipconfig /release")
 	_check(desktop._cmd_output.get_parsed_text().contains(mission.HARM_MESSAGE) and mission.state.altered, "ipconfig /release blocked and counted")
 	_check(teacher_pc.network_connected, "nothing changed on the computer")
@@ -194,6 +211,31 @@ func _run() -> void:
 	_check(not mission.checklist.attach_button.disabled, "attach enabled when complete")
 	mission.checklist.attach()
 	_check(mission.state.records.has("TEACHER-PC") and mission.checklist.attach_button.disabled and not mission.checklist.ip_edit.editable, "row attached and locked")
+	# Second page at the same computer: the room's way out to the Internet.
+	await _frames(2)
+	_check(mission.checklist.is_open() and mission.checklist.mode == "net" and mission.next_target() == "TEACHER-PC" and not mission.report.is_open(), "the checklist turns to the Internet check (tracert / nslookup)")
+	_check(mission.checklist.attach_button.disabled and mission.checklist.first_hop_edit.visible and not mission.checklist.ip_edit.is_visible_in_tree(), "Internet check page: its own 2 fields, attach waits for the commands")
+	desktop.run_command("cls")
+	desktop.run_command("tracert www.google.com")
+	await create_timer(DesktopOS.TRACE_HOP_TIME * 7 + 0.4).timeout
+	out = desktop._cmd_output.get_parsed_text()
+	for row in ["Tracing route to www.google.com [142.250.199.14]", "over a maximum of 30 hops:", "  1    <1 ms    <1 ms    <1 ms  192.168.1.1", "  2  ", "100.64.0.1", "  7  ", "142.250.199.14", "Trace complete."]:
+		_check(out.contains(row), "tracert as on Windows: " + row)
+	_check(mission.state.net_activity["tracert"] and not mission.state.net_activity["nslookup"], "tracert to the website noted")
+	desktop.run_command("nslookup www.google.com")
+	await create_timer(0.7).timeout
+	out = desktop._cmd_output.get_parsed_text()
+	for row in ["Server:  dns.google", "Address:  8.8.8.8", "Non-authoritative answer:", "Name:    www.google.com", "Addresses:  2404:6800:", "          142.250.199.14"]:
+		_check(out.contains(row), "nslookup as on Windows: " + row)
+	desktop.run_command("nslookup nosuchsite.example")
+	await create_timer(0.7).timeout
+	_check(desktop._cmd_output.get_parsed_text().contains("*** dns.google can't find nosuchsite.example: Non-existent domain"), "nslookup: unknown name")
+	_check(mission.state.net_activity["nslookup"], "nslookup with an answer noted")
+	mission.checklist.fill_net("192.168.1.1", "142.250.199.14")
+	_check(not mission.checklist.attach_button.disabled, "Internet check attachable")
+	mission.checklist.attach()
+	_check(mission.state.net_attached() and mission.state.first_hop_right() and mission.state.site_ip_right() and not mission.checklist.first_hop_edit.editable, "Internet check attached and locked")
+	_check(mission.next_target() == "PC-R1-L1", "then the front PC")
 	desktop._open_network()
 	var edit: Button = desktop.find_child("EditIpButton", true, false)
 	_check(edit != null, "Network Settings has the edit button in Level 3")
@@ -233,11 +275,21 @@ func _run() -> void:
 	await create_timer(2.3).timeout
 	out = desktop._cmd_output.get_parsed_text()
 	_check(out.count("Request timed out.") == 4 and out.contains("Received = 0") and not out.contains("Reply from"), "back PC: every ping times out")
+	# Its tracert / nslookup fail too (they need the same broken cable); not scored here.
+	desktop.run_command("tracert www.google.com")
+	desktop.run_command("nslookup www.google.com")
+	await create_timer(0.7).timeout
+	out = desktop._cmd_output.get_parsed_text()
+	_check(out.contains("Unable to resolve target system name www.google.com.") and out.contains("DNS request timed out."), "back PC: tracert cannot resolve, nslookup times out")
 	mission.checklist.fill("192.168.1.30", "255.255.255.0", "192.168.1.1", Mission03State.TIMEOUT, Mission03State.ABNORMAL)
 	mission.checklist.attach()
 	await _frames(2)
-	_check(mission.state.records.size() == 3, "3 rows attached: %s" % [mission.state.records.keys()])
+	_check(mission.state.records.size() == 3 and mission.state.all_attached(), "3 rows and the Internet check attached: %s" % [mission.state.records.keys()])
 	_check(mission.report.is_open() and not mission.checklist.is_open(), "report opens after the third row")
+	var report_text := ""
+	for l in mission.report.find_children("*", "Label", true, false):
+		report_text += (l as Label).text + "\n"
+	_check(report_text.contains("tracert: IP ของ hop แรก") and report_text.contains("142.250.199.14"), "report shows the Internet check")
 	mission.report.confirm()
 	await create_timer(0.95).timeout
 	_check(mission.stage == Mission03Controller.Stage.RETURN and not desktop.visible and mission.marker.target == mission.supervisor, "report confirmed: computer closed, back to the supervisor")
@@ -248,7 +300,12 @@ func _run() -> void:
 	await _finish_dialogue(mission.dialogue)
 	await _frames(3)
 	var score := mission.score
-	_check(score != null and score.correctness == 30 and score.process == 45, "score: correctness 30, process 45 after one harm (%s)" % ["-" if score == null else "%d/%d/%d" % [score.correctness, score.process, score.time]])
+	_check(score != null and score.correctness == 10 and score.process == 66, "score: correctness 10, process 66 after one harm (%s)" % ["-" if score == null else "%d/%d/%d" % [score.correctness, score.process, score.time]])
+	var details := ""
+	for l in mission.summary._details.find_children("*", "Label", true, false):
+		details += (l as Label).text + "\n"
+	_check(details.contains("10 / 10") and details.contains("66 / 70"), "summary shows correctness out of 10 and process out of 70")
+	_check(details.contains("tracert: hop แรก (Router)") and details.contains("ถูก (บันทึก 192.168.1.1)"), "summary has the Internet check")
 	_check(mission.stage == Mission03Controller.Stage.DONE and mission.summary.visible, "summary shown")
 	_check(GameProgress.best_score(3) == score.total(), "progress recorded")
 	# Meanwhile the teacher walked to the teachers' room and sat down.
