@@ -34,6 +34,12 @@ var work_light: Light3D
 ## pc_tower_interactions.json): name -> {"node", "axis" (case local), "travel",
 ## "rest" (Transform3D local)}. Empty for the simple case.
 var service := {}
+## How far a screw turns from in place (k = 0) to fully out (k = 1): four
+## turns about its "axis" (which points out of the case). Positive, so seen
+## from outside it turns counter-clockwise as it comes out (loosening) and
+## clockwise going back in (tightening), as real screws do. It was negative
+## (the wrong way round both ways), found by the advisor, 2026-11-30.
+const SCREW_TURN := TAU * 4.0
 const SERVICE_PARTS := {
 	"Cover_Screw_1": [Vector3(0, 0, -1), 0.012],
 	"Cover_Screw_2": [Vector3(0, 0, -1), 0.012],
@@ -382,7 +388,7 @@ func unscrew(part_name: String) -> void:
 	Sound.play("crimp")
 	var t := create_tween()
 	t.tween_method(func(k: float):
-		node.transform = Transform3D(Basis(axis, -k * TAU * 4.0) * rest.basis, rest.origin + axis * travel * k), 0.0, 1.0, 0.9)
+		node.transform = Transform3D(Basis(axis, SCREW_TURN * k) * rest.basis, rest.origin + axis * travel * k), 0.0, 1.0, 0.9)
 	await t.finished
 	node.visible = false
 
@@ -397,7 +403,7 @@ func screw_in(part_name: String) -> void:
 	node.visible = true
 	var t := create_tween()
 	t.tween_method(func(k: float):
-		node.transform = Transform3D(Basis(axis, -k * TAU * 4.0) * rest.basis, rest.origin + axis * travel * k), 1.0, 0.0, 0.9)
+		node.transform = Transform3D(Basis(axis, SCREW_TURN * k) * rest.basis, rest.origin + axis * travel * k), 1.0, 0.0, 0.9)
 	await t.finished
 	Sound.play("crimp")
 	node.transform = rest
@@ -455,7 +461,7 @@ func set_screw(part_name: String, k: float) -> void:
 	var entry: Dictionary = service[part_name]
 	var rest: Transform3D = entry["rest"]
 	var axis: Vector3 = entry["axis"]
-	(entry["node"] as Node3D).transform = Transform3D(Basis(axis, -k * TAU * 4.0) * rest.basis, rest.origin + axis * float(entry["travel"]) * k)
+	(entry["node"] as Node3D).transform = Transform3D(Basis(axis, SCREW_TURN * k) * rest.basis, rest.origin + axis * float(entry["travel"]) * k)
 
 
 func take_screw(part_name: String) -> void:
