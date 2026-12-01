@@ -7,7 +7,7 @@
 |---|---|---|
 | `/` | หน้าเว็บหลัก (React + Vite + TypeScript) | `web/` |
 | `/api/` | API กลาง (Express + TypeScript) | `api/` |
-| `/sim/` | Simulation (Net-Desktop) | สร้างจากรีโป [Mxles-Arm/Net-Desktop](https://github.com/Mxles-Arm/Net-Desktop) ตอน build |
+| `/sim/` | Simulation (Net-Desktop) | โค้ดอยู่ใน `sim/` (คัดลอกจาก [Mxles-Arm/Net-Desktop](https://github.com/Mxles-Arm/Net-Desktop) แล้วแก้ต่อที่นี่ ดู `sim/ORIGIN.md`) |
 | `/game/` | เกม NetSim3D (Godot Web) | export จาก `../net-sim-3d` ลง `game-build/` |
 
 ฐานข้อมูล PostgreSQL 16 รันในคอนเทนเนอร์ `db` ข้อมูลเก็บใน Docker volume `pgdata`
@@ -25,7 +25,7 @@ docker compose up -d --build
 
 เปิด <http://localhost:8080>
 
-- อัปเดต Net-Desktop เป็นเวอร์ชันล่าสุดของเพื่อน: `docker compose build --no-cache sim` แล้ว `docker compose up -d`
+- แก้ Net-Desktop แล้ว: `docker compose up -d --build sim`
 - ปิดทั้งระบบ: `docker compose down` (ข้อมูลยังอยู่ใน volume)
 - ดู log: `docker compose logs -f api`
 
@@ -73,9 +73,7 @@ godot --headless --path ../net-sim-3d -s res://tools/check_server_sync.gd -- htt
 
 ## Net-Desktop ใต้ `/sim/`
 
-หน้าเว็บของ Net-Desktop เรียก `/api/...` จากหน้าแรกสุดของเว็บ ซึ่งจะชนกับ API กลาง
-ตอนนี้ `sim/patch-paths.sh` เปลี่ยนเป็น `api/...` ให้อัตโนมัติตอน build โดยไม่แตะรีโปของเพื่อน
-เมื่อ Net-Desktop เปลี่ยนเป็น path แบบนี้เองแล้ว ลบ `patch-paths.sh` และสองบรรทัดที่เรียกใช้ใน `sim/Dockerfile` ได้เลย
+หน้าเว็บของ Net-Desktop เรียก `api/...` แบบ relative (ในโค้ดที่คัดลอกมาแก้ไว้แล้ว) จึงทำงานใต้ `/sim/` ได้โดยไม่ชนกับ API กลาง
 
 Net-Desktop ยังใช้ล็อกอินและฐานข้อมูลของตัวเองอยู่ (ไฟล์ SQLite ใน volume `simdata`) จะเชื่อมเข้าระบบกลางในระยะ 6
 
@@ -94,6 +92,6 @@ web/
   src/i18n.tsx     ข้อความไทย/อังกฤษทั้งหมด
   src/styles.css   หน้าตา (ฟอนต์ Mitr และภาพพื้นหลังจากเกม)
 nginx/             ด่านหน้า: แบ่งเส้นทาง / /api/ /sim/ /game/
-sim/               Dockerfile ของ Net-Desktop
+sim/               Net-Desktop (Simulation): backend/ frontend/ docs/ และ Dockerfile
 scripts/           export-game.mjs
 ```

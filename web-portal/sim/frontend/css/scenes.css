@@ -1,0 +1,325 @@
+/* Scenes: the Workspace is a floor plan (frontend/js/scenes.js) of a fixed size,
+   scaled to fit the canvas; zoom in and the canvas scrolls. */
+.canvas {
+  background: #c5cfcd;
+}
+.canvas-view {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  display: flex; /* with margin:auto below: centred, yet scrolls to every edge when zoomed in */
+}
+.canvas-sizer {
+  position: relative;
+  flex: none;
+  margin: auto;
+}
+.canvas .canvas-scene {
+  inset: auto;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  transition: none;
+}
+.floorplan-holder,
+.floorplan-holder .floorplan {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: block;
+  pointer-events: none;
+}
+.floor-shadow { filter: blur(1px); }
+.canvas.hide-grid .floorplan-holder {
+  display: none;
+}
+.scene-select {
+  width: 100%;
+  margin: 2px 0 10px;
+  padding: 6px 8px;
+  border: 1px solid rgba(35, 39, 45, 0.25);
+  border-radius: 7px;
+  background: #fff;
+  font: inherit;
+  font-size: 12px;
+  color: #26343f;
+}
+.scene-select:disabled {
+  opacity: 0.7;
+}
+.device-room {
+  margin: 6px 0 10px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: #e3edf5;
+  color: #26506d;
+  font-size: 12px;
+  text-align: center;
+}
+
+/* Scene picker after logging in. */
+.scene-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.scene-card {
+  display: grid;
+  gap: 6px;
+  padding: 10px;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  background: #f3f6f8;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  color: #26343f;
+}
+.scene-card:hover,
+.scene-card.picked {
+  border-color: #2d80bf;
+  background: #eaf3fb;
+}
+.scene-card .scene-thumb {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 7px;
+  background: #bec9c7;
+}
+.scene-card .scene-thumb svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  border-radius: 8px;
+}
+.scene-thumb :is(.floor-room-label, .floor-room-plate) { display: none; }
+.scene-card strong {
+  font-size: 14px;
+}
+.scene-card small {
+  color: #5b6676;
+}
+
+.canvas-sizer.building-frame { overflow: hidden; }
+.campus-entrances { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
+.campus-entrances button {
+  position: absolute;
+  pointer-events: auto;
+  border: 2px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  cursor: zoom-in;
+}
+.campus-entrances button:is(:hover, :focus-visible) { border-color: #d9efff; background: #6db3dc29; }
+.campus-entrances button[aria-busy="true"] { cursor: progress; }
+.workspace:has([data-tool="note"].active, [data-tool="marker"].active) .campus-entrances button:not(:focus-visible) { pointer-events: none; }
+/* Building names sit in the middle of their roof, so they never run into a
+   path or the next building; they keep their size on screen at any zoom. */
+.campus-building-label {
+  position: absolute;
+  left: calc(50% + var(--nudge, 0px));
+  top: 50%;
+  transform: translate(-50%, -50%) scale(var(--entrance-scale, 1));
+  transform-origin: center;
+  cursor: zoom-in;
+  /* At most two short lines; app.js nudges a tag back inside the map at its edges. */
+  max-inline-size: 170px;
+  inline-size: max-content;
+  padding: 5px 9px;
+  overflow-wrap: anywhere;
+  background: rgba(23, 58, 64, 0.88);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 999px;
+  box-shadow: 0 3px 10px rgba(15, 35, 40, 0.35);
+  font: 500 13px/1.35 var(--app-font, sans-serif);
+  padding: 4px 12px;
+  text-align: center;
+  white-space: normal;
+  text-wrap: balance; /* two even lines rather than one long line and a stray word */
+}
+.campus-entrances button:is(:hover, :focus-visible) .campus-building-label {
+  background: #1d6c78;
+}
+.campus-nav { position: absolute; z-index: 8; top: 8px; left: 8px; display: flex; align-items: center; gap: 8px; padding: 4px 7px; border-radius: 6px; background: #f2f7fc; color: #18344d; }
+.campus-nav[hidden], .campus-nav:empty { display: none; }
+
+.campus-nav { background: #f4f7faeb; border: 1px solid #bccad0; box-shadow: 0 2px 7px #1f394632; }
+.campus-controls[hidden] { display: none; }
+.campus-views { display: grid; grid-template-columns: 1.35fr 1fr; gap: 3px; margin: 0 0 10px; padding: 3px; border: 1px solid #bccad0; border-radius: 6px; background: #eff4f6; }
+.campus-views button { border: 1px solid transparent; border-radius: 4px; padding: 5px 3px; white-space: nowrap; color: #294455; background: transparent; font: 650 12px system-ui; cursor: pointer; }
+.campus-views button:hover, .campus-views button:focus-visible { border-color: #7e9faf; }
+.campus-views button[aria-busy="true"] { opacity: .65; cursor: progress; }
+.campus-views button[aria-pressed="true"] { color: #fff; background: #28638b; }
+.canvas.campus-overview .canvas-tip { top: auto; bottom: 9px; }
+
+/* The status pill sits at the bottom of the canvas, clear of the room name at the top. */
+.canvas .canvas-tip { top: auto; bottom: 9px; }
+
+/* Room names: a tab bar above the floor plan (app.js renderRoomTabs). */
+.room-tabs {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  z-index: 9;
+  display: none;
+  align-items: flex-end;
+  gap: 4px;
+  padding: 6px 10px 0;
+  background: #e2ecea;
+  border-bottom: 1px solid #b8cdca;
+  overflow-x: auto;
+  overflow-y: hidden; /* only sideways, when the tabs are wider than the canvas */
+  scrollbar-width: thin;
+}
+.canvas.has-room-tabs .room-tabs { display: flex; }
+.canvas.has-room-tabs .canvas-view { top: var(--room-tabs-h, 38px); }
+/* Inside a building the bar has its own way back to the map. */
+.canvas.has-room-tabs .campus-nav { display: none; }
+.room-tab {
+  flex: none;
+  margin-bottom: -1px;
+  padding: 6px 14px;
+  border: 1px solid #b8cdca;
+  border-bottom: 0;
+  border-radius: 8px 8px 0 0;
+  background: #d2e1de;
+  color: #24474d;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.room-tab:hover { background: #ecf4f2; }
+.room-tab[aria-pressed="true"] { background: #f7fbfa; color: #0f3a40; border-color: #9dbab5; }
+/* How many devices a room has. */
+.room-count {
+  display: inline-block;
+  min-width: 18px;
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: #2f7d63;
+  color: #fff;
+  font-size: 11px;
+  line-height: 18px;
+  text-align: center;
+}
+/* Rooms outside the mission: one menu instead of more tabs. */
+.room-more {
+  flex: none;
+  align-self: center;
+  margin: 0 0 6px 4px;
+  padding: 4px 8px;
+  border: 1px dashed #9dbab5;
+  border-radius: 8px;
+  background: #f4f8f7;
+  color: #3d5d62;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.room-tab.back {
+  margin: 0 0 6px;
+  border-bottom: 1px solid #b8cdca;
+  border-radius: 8px;
+  background: #fff;
+}
+.room-tabs-title {
+  align-self: center;
+  margin: 0 6px 6px 2px;
+  color: #173a43;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+/* The room a tab points at, outlined on the plan. */
+.room-highlight {
+  position: absolute;
+  border: 4px solid #f2c14e;
+  border-radius: 6px;
+  background: rgba(242, 193, 78, 0.14);
+  pointer-events: none;
+}
+.room-highlight[hidden] { display: none; }
+
+/* College map: devices are only shown inside a building (they belong to its rooms). */
+.canvas.campus-overview :is(.node, .note, svg.wires, svg.marker-layer, .packet-route, .packet-hop, .link-actions) { display: none !important; }
+/* Each building's status, under its name. */
+.campus-building-status {
+  display: block;
+  margin-top: 2px;
+  white-space: nowrap; /* "2 อุปกรณ์ · พร้อมใช้งาน" on one line */
+  font-size: 11px;
+  font-weight: 400;
+  opacity: 0.92;
+}
+.campus-building-status::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: #c4d2d0;
+  vertical-align: middle;
+}
+.campus-building-status.good::before { background: #5fd38a; }
+.campus-building-status.bad::before { background: #ff6b5e; }
+.campus-building-status.empty { opacity: 0.7; }
+.campus-building-status.empty::before { background: transparent; border: 1px solid #c4d2d0; }
+
+/* College map: cables between buildings, roof to roof. */
+.campus-backbone line { stroke-linecap: round; }
+/* Same thickness on screen whatever the map's zoom (--entrance-scale = 1 / zoom). */
+.campus-backbone .backbone-casing { stroke: rgba(255, 255, 255, 0.9); stroke-width: calc(8px * var(--entrance-scale, 1)); }
+.campus-backbone .backbone-line { stroke: #1f7a5a; stroke-width: calc(4px * var(--entrance-scale, 1)); stroke-dasharray: calc(12px * var(--entrance-scale, 1)) calc(6px * var(--entrance-scale, 1)); }
+.campus-backbone .backbone-tag { transform: scale(var(--entrance-scale, 1)); }
+.campus-backbone .backbone-badge { fill: #1f7a5a; stroke: #fff; stroke-width: 2; }
+.campus-backbone text { fill: #fff; font: 500 13px Mitr, sans-serif; }
+
+/* The place on show (building or scene), in the middle of the Workspace's title bar (app.js drawScene). */
+.titlebar:has(> .window-title[data-place]) { position: relative; }
+.window-title[data-place]::after {
+  content: attr(data-place);
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  max-width: 40%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 2px 12px;
+  border-radius: 999px;
+  background: #dcebe7;
+  color: #1f4c4f;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* Decor rooms (server rooms, workshops, the library): part of the picture only. */
+.decor-veil {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  background: repeating-linear-gradient(135deg, rgba(40, 55, 60, 0.32) 0 14px, rgba(40, 55, 60, 0.22) 14px 28px);
+  pointer-events: none;
+}
+.decor-veil span {
+  /* The same size on screen whatever the plan's zoom (--entrance-scale = 1 / zoom). */
+  padding: calc(3px * var(--entrance-scale, 1)) calc(10px * var(--entrance-scale, 1));
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.9);
+  color: #3d5459;
+  font-size: calc(12px * var(--entrance-scale, 1));
+  font-weight: 600;
+  white-space: nowrap;
+}
+.campus-building-status.decor { opacity: 0.75; }
+.campus-building-status.decor::before { background: transparent; border: 1px dashed #c4d2d0; }
+.campus-entrances button:has(.campus-building-status.decor) { cursor: not-allowed; }

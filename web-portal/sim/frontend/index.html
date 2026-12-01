@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Net Desktop ห้องทดลองจำลองเครือข่าย LAN และ Wi-Fi ภายในห้องเรียน">
+<title>Net Desktop — Classroom Network Simulator</title>
+<link rel="icon" href="assets/lab/navi.webp">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/cai.css">
+<link rel="stylesheet" href="css/yosemite.css">
+<link rel="stylesheet" href="css/desktop-windows.css">
+<link rel="stylesheet" href="css/knowledge-browser.css">
+<link rel="stylesheet" href="css/navi.css">
+<link rel="stylesheet" href="css/scenes.css">
+<link rel="stylesheet" href="css/missions.css">
+<link rel="stylesheet" href="css/ports.css">
+<link rel="stylesheet" href="css/lab-theme.css">
+<link rel="stylesheet" href="css/window-resize.css">
+<link rel="stylesheet" href="css/fonts.css">
+</head>
+<body class="yosemite-theme lab-theme">
+<div class="desktop" id="desktop">
+
+<!-- Menu bar -->
+<div class="menubar">
+  <div class="menu-left">
+    <div class="brand-cluster">
+      <button class="orb account-orb" data-menu="account" aria-label="เปิดเมนูบัญชีผู้ใช้" title="บัญชีผู้ใช้"></button>
+      <button class="app-name" data-menu="net">Net Desktop</button>
+    </div>
+    <nav class="menu-primary" aria-label="เมนูหลัก">
+      <span class="menu-group">
+        <button class="menu-btn" data-menu="file">ไฟล์</button>
+        <button class="menu-btn" data-menu="edit">แก้ไข</button>
+        <button class="menu-btn" data-menu="view">มุมมอง</button>
+      </span>
+      <span class="menu-separator" aria-hidden="true"></span>
+      <span class="menu-group">
+        <button class="menu-btn" data-menu="network">เครือข่าย</button>
+        <button class="menu-btn" data-menu="learn">การเรียน</button>
+      </span>
+      <span class="menu-separator" aria-hidden="true"></span>
+      <button class="menu-btn" data-menu="help">ช่วยเหลือ</button>
+    </nav>
+  </div>
+  <div class="menu-right">
+    <button class="wifi-status" id="wifiStatus" title="เปิดการตั้งค่า Wi-Fi">◔ Wi-Fi</button>
+    <span class="clock" id="clock"></span>
+  </div>
+</div>
+
+<!-- Dropdown menus: each button runs command(data-cmd) -->
+<div class="dropdown account-menu" id="menu-account">
+  <div class="account-summary"><span class="account-avatar" aria-hidden="true"></span><div><small>กำลังเข้าสู่ระบบ</small><strong id="accountName">ผู้เรียน</strong><span id="accountId">Student account</span></div></div>
+  <div class="menu-section-label">บัญชีและการเรียน</div>
+  <button data-cmd="progress"><span>ความคืบหน้าของฉัน</span><kbd>›</kbd></button>
+  <hr>
+  <button data-cmd="logout" class="logout-menu-item"><span>ออกจากระบบ</span><kbd>⇥</kbd></button>
+</div>
+<div class="dropdown" id="menu-net"><button data-cmd="aboutNet">เกี่ยวกับ Net Desktop</button><hr><button data-cmd="systemInfo">ข้อมูลระบบ</button><button data-cmd="preferences">วอลเปเปอร์</button></div>
+<div class="dropdown" id="menu-file"><button data-cmd="new">New Workspace <span>Ctrl+N</span></button><button data-cmd="open">งานที่บันทึก</button><button data-cmd="save">Save Workspace <span>Ctrl+S</span></button><button data-cmd="export">Export JSON</button><hr><button data-cmd="close">Close Workspace <span>Ctrl+W</span></button></div>
+<div class="dropdown" id="menu-edit"><button data-cmd="details">Workspace Details</button><button data-cmd="undo">Undo <span>Ctrl+Z</span></button><hr><button data-cmd="clear">Clear Workspace</button></div>
+<div class="dropdown" id="menu-view"><button data-cmd="tile">Tile All Windows</button><button data-cmd="zoomIn">Zoom In</button><button data-cmd="zoomOut">Zoom Out</button><button data-cmd="resetView">Actual Size</button><button data-cmd="scenes">Choose Scene… (เลือกฉาก)</button><hr><button data-cmd="fullscreen">เต็มหน้าจอ</button></div>
+<div class="dropdown" id="menu-network"><button data-cmd="addRouter">Add Router</button><button data-cmd="addSwitch">Add Switch</button><button data-cmd="addPc">Add Computer</button><button data-cmd="addLaptop">Add Notebook</button><button data-cmd="addAccess">Add Access Point</button><button data-cmd="wire">Connect Cable</button><button data-cmd="wifi">Connect Wi-Fi</button><button data-cmd="wifiSettings">Wi-Fi Settings…</button><hr><button data-cmd="test">Test Network</button><button data-cmd="utility">Network Utility</button><button data-cmd="terminal">Terminal</button></div>
+<div class="dropdown" id="menu-learn"><button data-cmd="missions">บทเรียนและภารกิจ</button><hr><button data-cmd="pretest">แบบทดสอบก่อนเรียน</button><button data-cmd="posttest">แบบทดสอบหลังเรียน</button><button data-cmd="survey">แบบประเมินความพึงพอใจ</button><hr><button data-cmd="progress">ความคืบหน้าของฉัน</button></div>
+<div class="dropdown" id="menu-help"><button data-cmd="guide">Net Desktop Help</button><button data-cmd="encyclopedia">Net Knowledge Browser</button><button data-cmd="shortcuts">Keyboard Shortcuts</button><hr><button data-cmd="aboutNet">About Net Desktop</button></div>
+<!-- Desktop icons -->
+<section class="desktop-icons">
+  <button class="desk-icon" data-open="workspace"><span class="icon workspace-icon"></span>Workspace ใหม่</button>
+  <button class="desk-icon" data-action="help"><span class="icon help-icon">?</span>วิธีใช้</button>
+</section>
+<div class="window-layer" id="windowLayer"></div>
+
+<!-- Dock -->
+<div class="dock-wrap"><nav class="dock" aria-label="แถบเครื่องมือ Net Desktop">
+  <button class="dock-item" id="assistantDock" data-tip="Navi — ผู้ช่วยเครือข่าย" aria-label="เปิด Navi ผู้ช่วยเครือข่าย"><span class="dock-icon mascot" aria-hidden="true"></span><span class="tool-name">Navi</span></button>
+  <button class="dock-item" data-dock="encyclopedia" data-tip="Net Knowledge Browser" aria-label="เปิดเบราว์เซอร์คลังความรู้เครือข่าย"><span class="dock-icon safari-app" aria-hidden="true"></span><span class="tool-name">คลังความรู้</span></button>
+  <span class="dock-sep"></span>
+  <button class="dock-item" data-dock="workspace" data-tip="Workspaces" aria-label="เปิด Workspace"><span class="dock-icon app-icon workspace-app" aria-hidden="true"></span><span class="tool-name">Workspace</span></button>
+  <button class="dock-item" data-dock="lessons" data-tip="บทเรียนและภารกิจ" aria-label="เปิดบทเรียนและภารกิจ"><span class="dock-icon app-icon lesson-app" aria-hidden="true"></span><span class="tool-name">ภารกิจ</span></button>
+  <button class="dock-item" data-dock="files" data-tip="งานที่บันทึก" aria-label="เปิดงานที่บันทึก"><span class="dock-icon app-icon files-app" aria-hidden="true"></span><span class="tool-name">งานที่บันทึก</span></button>
+  <button class="dock-item" data-dock="utility" data-tip="Network Utility" aria-label="เปิด Network Utility"><span class="dock-icon app-icon utility-app" aria-hidden="true"></span><span class="tool-name">ทดสอบ</span></button>
+  <button class="dock-item" data-dock="terminal" data-tip="Terminal" aria-label="เปิด Terminal"><span class="dock-icon app-icon terminal-app" aria-hidden="true"></span><span class="tool-name">Terminal</span></button>
+  <button class="dock-item" data-dock="settings" data-tip="ตั้งค่า: ขนาดตัวอักษร และวอลเปเปอร์" aria-label="ตั้งค่า"><span class="dock-icon app-icon settings-app" aria-hidden="true"></span><span class="tool-name">ตั้งค่า</span></button>
+  <span class="dock-sep"></span>
+  <div class="minimized-area" id="minimizedArea"></div>
+  <span class="dock-sep"></span>
+  <button class="dock-item" data-dock="trash" data-tip="Trash" aria-label="เปิด Trash"><span class="dock-icon app-icon trash-app" aria-hidden="true"></span><span class="tool-name">ล้างงาน</span></button>
+</nav></div>
+
+<dialog class="dialog" id="dialog"><div class="dialog-head" id="dialogTitle">Net Desktop</div><div class="dialog-body" id="dialogBody"></div></dialog>
+<dialog class="dialog device-settings-dialog" id="deviceSettingsDialog" aria-labelledby="deviceSettingsTitle">
+  <header class="dialog-head">
+    <h2 id="deviceSettingsTitle">ตั้งค่าอุปกรณ์</h2>
+    <form method="dialog"><button type="submit" class="small-btn" autofocus>ปิด</button></form>
+  </header>
+  <div class="dialog-body device-settings">
+    <section>
+      <div class="preview-device"><div class="product"></div></div>
+      <div class="device-room" data-device-room></div>
+      <div class="device-ports" data-device-ports></div>
+      <button type="button" class="small-btn" data-connect-port>เลือกพอร์ตเสียบสาย</button>
+      <div class="device-status" data-device-status></div>
+    </section>
+    <section>
+      <div class="field"><label for="deviceName">ชื่ออุปกรณ์</label><input id="deviceName" data-field="name"></div>
+      <div class="field" data-for="host"><label for="deviceDhcp">การรับ IP</label><select id="deviceDhcp" data-field="dhcp"><option value="manual">กำหนดเอง (Manual)</option><option value="dhcp">อัตโนมัติ (DHCP)</option></select></div>
+      <div class="field"><label for="deviceIp">IP Address</label><input id="deviceIp" data-field="ip"></div>
+      <div class="field"><label for="deviceMask">Subnet Mask</label><input id="deviceMask" data-field="mask" placeholder="255.255.255.0"></div>
+      <div class="field" data-for="host"><label for="deviceGateway">Default Gateway</label><input id="deviceGateway" data-field="gateway" placeholder="IP ของ Router"></div>
+      <div class="field" data-for="host"><label for="deviceDns">DNS Server</label><input id="deviceDns" data-field="dns" placeholder="IP ของ Router"></div>
+      <button type="button" class="small-btn" data-for="router" data-router-settings>ตั้งค่า Router</button>
+      <div class="size-row">
+        <button type="button" class="small-btn" data-size="down">ย่อขนาด</button>
+        <button type="button" class="small-btn" data-size="up">ขยายขนาด</button>
+      </div>
+      <button type="button" class="delete">ลบอุปกรณ์</button>
+    </section>
+  </div>
+</dialog>
+<div id="deviceContextMenu" class="device-context-menu" popover="auto">
+  <button type="button" autofocus>รายละเอียด</button>
+</div>
+<div class="toast" id="toast" popover="manual" role="status"></div>
+
+<!-- Login screen (shown until the learner signs in) -->
+<div class="login-screen" id="loginScreen">
+  <form class="login-card" id="loginForm" autocomplete="on">
+    <div class="login-mascot"></div>
+    <h1>CAI Net</h1>
+    <p class="login-sub">ห้องทดลองจำลองเครือข่ายในห้องเรียน</p>
+    <div class="login-status" id="loginStatus">กำลังเชื่อมต่อเซิร์ฟเวอร์…</div>
+    <div class="login-fields" id="loginFields" hidden>
+      <label for="loginId">รหัสนักเรียน</label>
+      <input id="loginId" name="studentId" maxlength="20" required pattern="[A-Za-z0-9._\-]{1,20}" placeholder="เช่น 65001" autocomplete="username">
+      <p class="kb-warn" id="idWarn" hidden>⚠ แป้นพิมพ์เป็นภาษาไทยอยู่ — รหัสนักเรียนใช้ตัวเลขหรือภาษาอังกฤษ กดปุ่ม ~ หรือ Alt + Shift เพื่อเปลี่ยนเป็น ENG</p>
+      <label for="loginName">ชื่อ-นามสกุล</label>
+      <input id="loginName" name="name" maxlength="80" required minlength="2" placeholder="เช่น สมชาย ใจดี" autocomplete="name">
+      <label for="loginClassCode">รหัสห้องเรียน (ถ้าครูแจ้ง)</label>
+      <input id="loginClassCode" maxlength="32" autocomplete="off" spellcheck="false">
+      <button type="submit" id="loginBtn">เข้าสู่ระบบ</button>
+      <a class="teacher-link" href="teacher.html">สำหรับครูผู้สอน →</a>
+    </div>
+  </form>
+</div>
+
+</div>
+
+<script src="js/api.js"></script>
+<script src="js/window-motion.js"></script>
+<script src="js/scenes.js"></script>
+<script src="js/device-ports.js"></script>
+<script src="js/wallpapers.js"></script>
+<script src="js/text-size.js"></script>
+<script src="js/app.js"></script>
+<script src="js/desktop-window.js"></script>
+<script src="js/knowledge-browser.js"></script>
+<script src="js/navi.js"></script>
+<script src="js/mission-points.js"></script>
+<script src="js/teacher-missions.js"></script>
+<script src="js/cai.js"></script>
+</body>
+</html>

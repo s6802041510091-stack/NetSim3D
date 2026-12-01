@@ -1,0 +1,36 @@
+/* Mitr: the same typeface as the NetSim3D game (net-sim-3d/assets/fonts),
+   SIL Open Font License (assets/fonts/Mitr-OFL.txt). Regular for text,
+   Medium for anything set semi-bold or bolder. Loaded last, so it wins over
+   the font families the older stylesheets set; the Terminal and code keep
+   their monospace font. */
+@font-face {
+  font-family: "Mitr";
+  src: url("../assets/fonts/Mitr-Regular.ttf") format("truetype");
+  font-weight: 100 450;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Mitr";
+  src: url("../assets/fonts/Mitr-Medium.ttf") format("truetype");
+  font-weight: 451 900;
+  font-style: normal;
+  font-display: swap;
+}
+:root {
+  --app-font: "Mitr", "Sarabun", Tahoma, sans-serif;
+  --mono-font: "Cascadia Mono", Consolas, "Courier New", monospace;
+}
+body,
+body *:not(svg, svg *) {
+  font-family: var(--app-font) !important;
+  /* Only Regular and Medium exist: no fake bold or italic drawn on top. */
+  font-synthesis: none;
+}
+/* SVG text (floor plans) follows the same face. */
+svg text {
+  font-family: var(--app-font) !important;
+}
+body :is(code, pre, kbd, samp, .term-out, .terminal, .terminal *, .lesson-code, .browser-address, .about-meta, .terminal-app) {
+  font-family: var(--mono-font) !important;
+}

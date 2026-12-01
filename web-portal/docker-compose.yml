@@ -32,12 +32,10 @@ services:
       db:
         condition: service_healthy
 
-  # Simulation (Net-Desktop) สร้างจากรีโปของเพื่อน อยู่ที่ /sim/
+  # Simulation (Net-Desktop) จากโค้ดในโฟลเดอร์ sim/ อยู่ที่ /sim/
   sim:
     build:
       context: ./sim
-      args:
-        SIM_REF: ${SIM_REF:-main}
     restart: unless-stopped
     environment:
       DB_FILE: /data/cai-net.db

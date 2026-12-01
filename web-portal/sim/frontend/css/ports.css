@@ -1,0 +1,47 @@
+/* Hardware variants, physical port status and cable selection. */
+.dock-item .tool-name { display: none; }
+.device-catalog-item { min-width: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 3px; align-self: start; }
+.device-catalog-item .side-device { width: 100%; overflow-wrap: anywhere; }
+.device-catalog-item select { width: 100%; min-width: 0; padding: 3px 2px; border: 1px solid #b7c8ce; border-radius: 4px; background: #f9fbfc; color: #234452; font-size: 10px; }
+.node .port { padding: 0; }
+[data-type="printer"] :is(.product, .mini-product) {
+  position: relative;
+  background: none !important;
+  display: grid;
+  place-items: center;
+}
+[data-type="printer"] :is(.product, .mini-product)::before {
+  content: "";
+  width: 66%;
+  height: 46%;
+  border-radius: 4px 4px 6px 6px;
+  background: linear-gradient(#99afb5 0 28%, #354a57 29% 41%, #687f89 42%);
+  box-shadow: 0 2px 1px #233b4b26;
+}
+[data-type="printer"] :is(.product, .mini-product)::after {
+  content: "";
+  position: absolute;
+  width: 38%;
+  height: 55%;
+  left: 31%;
+  top: 25%;
+  background: linear-gradient(#f8fbfa 0 15%, transparent 16% 62%, #f8fbfa 63% 87%, #c1d1d7 88% 92%, #f8fbfa 93%);
+  pointer-events: none;
+}
+.device-ports { display: grid; gap: 5px; margin: 6px 0 11px; color: #294452; font-size: 11px; }
+.device-ports details { border: 1px solid #c9d6dc; border-radius: 6px; background: #f8fafc; }
+.device-ports summary { padding: 6px; font-weight: 650; cursor: pointer; }
+.device-ports ul { margin: 0; padding: 0; max-height: 166px; overflow: auto; list-style: none; }
+.device-ports li { display: grid; grid-template-columns: minmax(62px, 1fr) minmax(0, 1.25fr); gap: 4px; padding: 4px 6px; border-top: 1px solid #dce5e9; align-items: start; }
+.device-ports small { overflow-wrap: anywhere; font-weight: 600; }
+.device-ports .free { color: #21664c; }
+.device-ports .used { color: #775322; }
+.wifi-port-state { color: #644e8a; }
+.cable-form { display: grid; gap: 12px; }
+.cable-form label { display: grid; gap: 4px; font-weight: 650; }
+.cable-form select { max-width: 100%; width: 100%; padding: 6px 8px; border: 1px solid #adbec7; border-radius: 5px; background: #fff; color: #253e4d; }
+.cable-form p { margin: 0; }
+.wire.wan { stroke: #ae651e; stroke-dasharray: 11 5; }
+.wire.invalid { stroke: #bc4d44; stroke-dasharray: 6 5; }
+
+.device-ports li button { grid-column: 2; justify-self: start; padding: 0 4px; border: 1px solid #c9d6dc; border-radius: 4px; background: #fff; color: #704737; font-size: 10px; cursor: pointer; }

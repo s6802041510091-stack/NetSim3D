@@ -1,17 +1,13 @@
-# Net-Desktop (Simulation) built straight from its own repository.
-# Update to the latest commit with:  docker compose build --no-cache sim
+# Net-Desktop (Simulation), built from the copy in this folder.
+# Copied from github.com/Mxles-Arm/Net-Desktop at b293742 (2026-11-01) and
+# reworked here since 2026-11-30 (see ORIGIN.md).
 FROM node:24-alpine
-RUN apk add --no-cache git
-ARG SIM_REPO=https://github.com/Mxles-Arm/Net-Desktop.git
-ARG SIM_REF=main
 WORKDIR /app
-RUN git init -q && git remote add origin "$SIM_REPO" \
- && git fetch -q --depth 1 origin "$SIM_REF" && git checkout -q FETCH_HEAD \
- && rm -rf .git
-# Temporary: make the frontend's /api/ calls relative so it works under /sim/.
-COPY patch-paths.sh /tmp/patch-paths.sh
-RUN sh /tmp/patch-paths.sh /app/frontend
+COPY backend/package.json backend/package-lock.json backend/
 RUN cd backend && npm ci --omit=dev
+COPY package.json ./
+COPY backend backend
+COPY frontend frontend
 ENV NODE_ENV=production PORT=3000
 EXPOSE 3000
 CMD ["node", "backend/src/server.js"]

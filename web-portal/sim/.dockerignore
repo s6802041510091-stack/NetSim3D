@@ -1,0 +1,6 @@
+# Installed inside the image (npm ci); never copy the host's packages or data.
+**/node_modules
+backend/data
+*.db
+*.db-wal
+*.db-shm

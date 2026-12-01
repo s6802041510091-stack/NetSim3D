@@ -1,0 +1,67 @@
+/* Resizing a Workspace window from any edge or corner (frontend/js/app.js makeResizable).
+   The handles are thin invisible strips along the frame; the browser's own
+   bottom-right grip is replaced by them. */
+.workspace {
+  resize: none;
+}
+.win-resize {
+  position: absolute;
+  z-index: 30;
+  touch-action: none;
+}
+.win-resize[data-edge="n"],
+.win-resize[data-edge="s"] {
+  left: 10px;
+  right: 10px;
+  height: 7px;
+  cursor: ns-resize;
+}
+.win-resize[data-edge="e"],
+.win-resize[data-edge="w"] {
+  top: 10px;
+  bottom: 10px;
+  width: 7px;
+  cursor: ew-resize;
+}
+.win-resize[data-edge="n"] { top: -2px; }
+.win-resize[data-edge="s"] { bottom: -2px; }
+.win-resize[data-edge="e"] { right: -2px; }
+.win-resize[data-edge="w"] { left: -2px; }
+.win-resize[data-edge="ne"],
+.win-resize[data-edge="nw"],
+.win-resize[data-edge="se"],
+.win-resize[data-edge="sw"] {
+  width: 16px;
+  height: 16px;
+}
+.win-resize[data-edge="ne"] { top: -2px; right: -2px; cursor: nesw-resize; }
+.win-resize[data-edge="sw"] { bottom: -2px; left: -2px; cursor: nesw-resize; }
+.win-resize[data-edge="nw"] { top: -2px; left: -2px; cursor: nwse-resize; }
+.win-resize[data-edge="se"] { bottom: -2px; right: -2px; cursor: nwse-resize; }
+/* A small visible grip in the bottom-right corner, so the feature can be found. */
+.win-resize[data-edge="se"]::after {
+  content: "";
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid rgba(40, 70, 80, 0.45);
+  border-bottom: 2px solid rgba(40, 70, 80, 0.45);
+  border-bottom-right-radius: 2px;
+}
+.workspace.resizing {
+  user-select: none;
+}
+.workspace.resizing .canvas-view {
+  pointer-events: none;
+}
+/* Maximized windows fill the desktop; on narrow screens the theme fixes their size. */
+.workspace.maximized .win-resize {
+  display: none;
+}
+@media (max-width: 800px) {
+  .win-resize {
+    display: none;
+  }
+}

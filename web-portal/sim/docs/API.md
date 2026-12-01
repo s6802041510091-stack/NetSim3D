@@ -1,0 +1,102 @@
+# CAI Net API
+
+ทุก endpoint รับ-ส่ง JSON อยู่ใต้ `/api` ล็อกอินแล้วเซิร์ฟเวอร์จะตั้ง cookie `cainet_session` (HttpOnly)
+ถ้าผิดพลาดจะได้ `{ "error": "ข้อความภาษาไทย" }` พร้อม status 400 / 401 / 403 / 404 / 413
+ฝั่งหน้าบ้านเรียกผ่าน `frontend/js/api.js`
+
+`workspace` ในตารางหมายถึง `{ nodes, links, ... }` ตาม [DATA-FORMAT.md](DATA-FORMAT.md)
+
+## เข้าสู่ระบบ
+
+| Method | Path | Body | ผลลัพธ์ |
+|---|---|---|---|
+| POST | `/api/auth/student` | `{ studentId, name, classCode? }` | `{ user }` สร้างบัญชีถ้ายังไม่มี |
+| POST | `/api/auth/teacher` | `{ password }` | `{ user }` |
+| POST | `/api/auth/logout` | – | `{ ok }` |
+| GET | `/api/me` | – | `{ user }` หรือ `{ user: null }` |
+| GET | `/api/progress` | – | `{ pretest, posttest, survey, missionsPassed, missionsTotal, lessonsRead, lessonsTotal }` |
+
+## Workspace (เห็นเฉพาะของตัวเอง)
+
+| Method | Path | Body | ผลลัพธ์ |
+|---|---|---|---|
+| GET | `/api/workspaces` | – | `{ workspaces: [{ id, name, missionId, updatedAt }] }` |
+| POST | `/api/workspaces` | `{ name, data, missionId? }` | `{ workspace }` (201) |
+| GET | `/api/workspaces/:id` | – | `{ workspace: { ..., data } }` |
+| PUT | `/api/workspaces/:id` | `{ name?, data? }` | `{ workspace }` |
+| DELETE | `/api/workspaces/:id` | – | `{ ok }` |
+
+## Network Engine
+
+| Method | Path | Body | ผลลัพธ์ |
+|---|---|---|---|
+| POST | `/api/engine/analyze` | `{ workspace }` | `{ ok, devices[], links[], issues[], stats }` |
+| POST | `/api/engine/ping` | `{ workspace, from, to, count? }` | `{ ok, code, lines[], path[], message, hint }` |
+| POST | `/api/engine/traceroute` | `{ workspace, from, to }` | `{ ok, lines[], hops[], path[], message, hint }` |
+| POST | `/api/engine/exec` | `{ workspace, device, command }` | `{ ok, lines[], clear?, path?, message?, hint? }` |
+| POST | `/api/assistant/hint` | `{ workspace, level (1–3), attemptId? }` | `{ hasProblem, text, highlight[], level, remaining }` |
+
+- `from` / `device` = id ของอุปกรณ์ · `to` = IP, ชื่อเครื่อง (ต้องมี DNS) หรือ id ของอุปกรณ์
+- `issues[]` = `{ code, severity: "error"|"warning", deviceIds[], message, hints[3] }`
+- `devices[]` = `{ id, name, type, ip, mask, gateway, dns, source: "static"|"dhcp"|"apipa"|"none", mac, hostname, connected, status }`
+- `path[]` = id ของอุปกรณ์ที่ Packet วิ่งผ่าน (ใช้ทำแอนิเมชัน)
+- คำใบ้ที่ขอระหว่างทำภารกิจ (`attemptId`) จะถูกนับและหักคะแนน
+
+## บทเรียน
+
+| Method | Path | Body | ผลลัพธ์ |
+|---|---|---|---|
+| GET | `/api/lessons` | – | `{ lessons: [{ id, order, mission, title, goal, read }] }` |
+| GET | `/api/lessons/:id` | – | `{ lesson: { ..., sections: [{ h, p?, list?, code?, tip? }] }, read }` |
+| POST | `/api/lessons/:id/read` | – | `{ ok }` บันทึกว่าอ่านแล้ว (เรียกซ้ำได้) |
+
+`:id` = `lan`, `wifi`, `ip`, `dhcp-dns` — แต่ละบทคู่กับภารกิจลำดับเดียวกัน เนื้อหาอยู่ใน `backend/src/content/lessons.js`
+
+## ภารกิจ
+
+| Method | Path | Body | ผลลัพธ์ |
+|---|---|---|---|
+| GET | `/api/missions` | – | `{ missions: [{ id, order, title, story, scene, sceneName, checks[{ id, label, points }], passMark, hintPenalty, faults, builtIn, passed, bestScore, medal, attempts, unlocked, requires, lesson }] }` |
+| POST | `/api/missions/:id/start` | – | `{ attemptId, mission, template }` (template มี `scene` และจุดเสียที่สุ่มวางของครั้งนี้) · 403 ถ้ายังไม่ผ่านภารกิจก่อนหน้า |
+| POST | `/api/missions/:id/check` | `{ attemptId, workspace }` | `{ passed, results[{ id, label, pass, points }], earned, total, issues[], finished, score, medal, passMark, checks, hints, quiz }` |
+| POST | `/api/missions/:id/submit` | `{ attemptId, workspace }` | ส่งตามที่ทำได้: `{ passed, score, medal, passMark, results[], earned, total, hints, quiz }` · 409 ถ้าส่งแล้ว |
+
+ภารกิจในระบบ 4 ข้อ (`select-devices` ติดตั้ง 1 ห้อง, `troubleshoot` แก้ปัญหาห้องเดิม, `router-setup` เชื่อม 2 ห้อง, `multi-room` เชื่อมไปอีกอาคาร) เปิดตามลำดับ: ภารกิจที่ N เริ่มได้เมื่อผ่านภารกิจที่ N−1 แล้ว (ภารกิจที่ผ่านแล้วเล่นซ้ำได้เสมอ) ภารกิจที่ครูเผยแพร่เริ่มได้ทันที
+
+แต่ละภารกิจมีเกณฑ์ (`backend/src/content/rules.js`) พร้อมคะแนนของแต่ละข้อ ·
+คะแนน = (คะแนนของเกณฑ์ที่ผ่าน ÷ คะแนนรวม × 100) − คำใบ้ × `hintPenalty` (ค่าเริ่มต้น 5, หักรวมไม่เกิน 30) ·
+ผ่านเมื่อได้ตั้งแต่ `passMark` (ค่าเริ่มต้น 50) · ภารกิจจบเมื่อผ่านเกณฑ์ครบทุกข้อตอนกดตรวจ หรือเมื่อกดส่ง ·
+เหรียญทอง ≥ 90, เงิน ≥ 75, ทองแดงต่ำกว่านั้น
+
+## แบบทดสอบและแบบประเมิน
+
+| Method | Path | Body | ผลลัพธ์ |
+|---|---|---|---|
+| GET | `/api/quizzes/:id` | – | `{ quiz, lastResult }` (ไม่มีเฉลย) |
+| POST | `/api/quizzes/:id/submit` | `{ answers: { qid: index }, seconds? }` | `{ score, total, percent, results[] }` พร้อมเฉลยและคำอธิบาย |
+| GET | `/api/survey` | – | `{ survey: { scale, items }, done }` |
+| POST | `/api/survey` | `{ answers: [1–5 × 8], comment? }` | `{ ok }` |
+
+`:id` = `pretest`, `posttest`, `m-lan-basic`, `m-wifi-lab`, `m-fix-ip`, `m-dhcp-server`
+
+## ครู (ต้องล็อกอินเป็นครู)
+
+| Method | Path | ผลลัพธ์ |
+|---|---|---|
+| GET | `/api/teacher/summary` | `{ students[], totals: { E1, E2, pretestMean, posttestMean, ... }, survey, topMistakes }` |
+| GET | `/api/teacher/export.csv` | ไฟล์ CSV (UTF-8 BOM เปิดใน Excel ได้) |
+| DELETE | `/api/teacher/students/:id` | ลบผู้เรียนและข้อมูลทั้งหมดของคนนั้น |
+| GET | `/api/teacher/missions` | `{ missions[], builtIn[], kinds[], faults[], scenes[], types[] }` ภารกิจของครูและรายการที่ใช้สร้างฟอร์ม |
+| POST | `/api/teacher/missions` | สร้างภารกิจ (ฉบับร่าง) จาก `{ title, summary, story, scene, allowed[], template, rules[{ kind, params, points }], faults?, passMark, hintPenalty }` |
+| PUT | `/api/teacher/missions/:id` | แก้ภารกิจ (`:id` เช่น `t1`) |
+| POST | `/api/teacher/missions/:id/publish` | `{ published: true/false }` เผยแพร่หรือซ่อน |
+| DELETE | `/api/teacher/missions/:id` | ลบภารกิจ |
+| POST | `/api/teacher/missions/try` | `{ mission, workspace }` ทดลองตรวจเครือข่ายด้วยเกณฑ์ของภารกิจ |
+
+ครูใช้หน้า Desktop (`/`) ในโหมดครูได้: ล็อกอินที่ `teacher.html` แล้วเปิด Desktop เพื่อสร้างและแก้ภารกิจ
+
+รหัสห้องเรียนใช้ตัวอักษรอังกฤษ ตัวเลข หรือขีดกลางได้สูงสุด 32 ตัว ระบบเก็บรหัสไว้ใน session ปัจจุบันและเทียบโดยไม่แยกตัวพิมพ์ ภารกิจของครูที่ระบุ classCode จะปรากฏในรายการและเปิดทำได้เฉพาะ session ที่มีรหัสตรงกัน ค่าว่างเผยแพร่ทุกห้อง
+
+POST /api/teacher/criteria-preview รับ { scene, nodes, rules } และคืน { labels } ตามลำดับเกณฑ์โดยใช้ข้อความจากตัวตรวจเดียวกับการให้คะแนน
+
+GET /api/teacher/summary คืน reportingScores (คะแนนดีที่สุดของครั้งที่ส่งหรือจบแล้ว รวมภารกิจที่ซ่อน) และ faultAttempts (จุดเสียรายครั้ง) ในข้อมูลของนักเรียนแต่ละคน
