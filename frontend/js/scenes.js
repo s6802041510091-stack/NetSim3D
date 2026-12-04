@@ -18,7 +18,7 @@
   // Workspace units, about the size of the other scenes' rooms (a device is 110 x 88)
   // and in the proportions of the building's interior photo (CAMPUS_INTERIORS).
   const BUILDINGS = [
-    [{ id: "admin", name: "อาคารอำนวยการ", rooms: [["admin-office", "สำนักงาน", "director"], ["server", "ห้อง Server", "server", true]], widths: [520, 560], roomH: 680, hallH: 200 },
+    [{ id: "admin", name: "อาคารอำนวยการ", rooms: [["admin-office", "สำนักงาน", "director"], ["admin-class", "ห้องเรียน", "lab"]], widths: [520, 560], roomH: 680, hallH: 200 },
       { id: "academic", name: "อาคารวิชาการ", rooms: [["academic-office", "งานวิชาการ", "office"], ["registration", "งานทะเบียนและวัดผล", "office"]], widths: [545, 545], roomH: 650, hallH: 240 },
       { id: "it", name: "แผนกเทคโนโลยีสารสนเทศ", rooms: [["it-lab1", "ห้องปฏิบัติการ 1", "lab"], ["it-lab2", "ห้องปฏิบัติการ 2", "lab"], ["it-staff", "ห้องพักครูแผนก", "office"]], widths: [560, 545, 272], roomH: 555, hallH: 160 }],
     [{ id: "workshop", name: "อาคารช่างอุตสาหกรรม", rooms: [["automotive", "โรงฝึกงานช่างยนต์", "office", true], ["electrical", "โรงฝึกงานช่างไฟฟ้า", "office", true]], widths: [545, 545], roomH: 760, hallH: 130 },
@@ -64,19 +64,6 @@
       areas: [room("lab", "ห้องปฏิบัติการคอมพิวเตอร์", "lab", 10, 10, 680, 540, { rack: true, door: "right" })],
     },
     {
-      id: "floor2",
-      rooms: 2,
-      name: "ห้องเรียน + ห้อง Server",
-      summary: "ห้องปฏิบัติการคอมพิวเตอร์ 1 ห้อง และห้อง Server",
-      width: 1100,
-      height: 620,
-      areas: [
-        room("lab", "ห้องปฏิบัติการคอมพิวเตอร์", "lab", 10, 10, 700, 480, { door: "bottom" }),
-        room("server", "ห้อง Server", "server", 720, 10, 370, 480, { door: "bottom", decor: true }),
-        room("hall", "ทางเดิน", "corridor", 10, 500, 1080, 110),
-      ],
-    },
-    {
       id: "labs2",
       rooms: 2,
       name: "ห้องเรียน 2 ห้อง",
@@ -87,20 +74,6 @@
         room("lab1", "ห้องปฏิบัติการคอมพิวเตอร์ 1", "lab", 10, 10, 560, 500, { door: "bottom" }),
         room("lab2", "ห้องปฏิบัติการคอมพิวเตอร์ 2", "lab", 580, 10, 560, 500, { door: "bottom" }),
         room("hall", "ทางเดิน", "corridor", 10, 520, 1130, 110),
-      ],
-    },
-    {
-      id: "floor3",
-      rooms: 3,
-      name: "ห้องเรียน 2 ห้อง + ห้อง Server",
-      summary: "ห้องปฏิบัติการคอมพิวเตอร์ 2 ห้อง และห้อง Server",
-      width: 1380,
-      height: 640,
-      areas: [
-        room("lab1", "ห้องปฏิบัติการคอมพิวเตอร์ 1", "lab", 10, 10, 560, 500, { door: "bottom" }),
-        room("lab2", "ห้องปฏิบัติการคอมพิวเตอร์ 2", "lab", 580, 10, 560, 500, { door: "bottom" }),
-        room("server", "ห้อง Server", "server", 1150, 10, 220, 500, { door: "bottom", decor: true }),
-        room("hall", "ทางเดิน", "corridor", 10, 520, 1360, 110),
       ],
     },
     {
@@ -139,11 +112,8 @@
   // Workspace positions stay in the scene coordinates above.
   const SCENE_PHOTOS = {
     lab1: { width: 1402, height: 1122, rows: [] },
-    floor2: { width: 1672, height: 941, rows: [744], boundaries: [495],
-      columns: [{ source: [1072], target: [715] }] },
-    floor3: { width: 1840, height: 855, rows: [680], boundaries: [515],
-      columns: [{ source: [771, 1463], target: [575, 1145] }] },
-    // Cut from floor3's photo: [source x from, to, scene x from, to] for each piece of a row.
+    // Cut from the classrooms photo (assets/scenes/floor3.webp, two classrooms and a
+    // server room): [source x from, to, scene x from, to] for each piece of a row.
     labs2: { image: "floor3", width: 1840, height: 855, rows: [680], boundaries: [515],
       pieces: [[0, 771, 0, 575], [771, 1463, 575, 1150]] },
     labs3: { image: "floor3", width: 1840, height: 855, rows: [680], boundaries: [515],
@@ -165,7 +135,10 @@
   };
   // Where the interior photo crosses each dividing wall and the shared hall.
   const CAMPUS_INTERIORS = {
-    admin: { width: 1391, height: 1131, walls: [658], hall: 875 },
+    // The right room (a server room in this photo) shows a classroom from the
+    // classrooms photo instead: [x, y, w, h] in that photo.
+    admin: { width: 1391, height: 1131, walls: [658], hall: 875,
+      swap: { col: 1, image: "assets/scenes/floor3.webp", width: 1840, height: 855, source: [771, 0, 692, 626] } },
     academic: { width: 1390, height: 1132, walls: [697], hall: 832 },
     it: { width: 1741, height: 903, walls: [708, 1397], hall: 700 },
     workshop: { width: 1391, height: 1131, walls: [689], hall: 956 },
@@ -219,8 +192,10 @@
   }
   const DEFAULT = "lab1";
 
+  // Scenes that were removed, and the one their saved work opens on now.
+  const RENAMED = { floor2: "labs2", floor3: "labs3" };
   function get(id) {
-    return SCENES.find((s) => s.id === id) || SCENES.find((s) => s.id === DEFAULT);
+    return SCENES.find((s) => s.id === (RENAMED[id] || id)) || SCENES.find((s) => s.id === DEFAULT);
   }
 
   // The area (room or corridor) at a point, or null outside every area.
@@ -233,6 +208,13 @@
   function inArea(scene, id, dx = 0, dy = 0) {
     const a = get(scene).areas.find((x) => x.id === id);
     return { x: a.x + dx, y: a.y + dy };
+  }
+
+  // The building a device stands in on the college scene (its room or hall), or null.
+  function buildingOf(scene, node) {
+    const s = typeof scene === "string" ? get(scene) : scene;
+    const area = areaOf(s, node);
+    return area ? s.buildings?.find((b) => area.id === b.id + "-hall" || b.rooms.some(([id]) => id === area.id)) || null : null;
   }
 
   // Decor: part of the picture only (server rooms, workshops, the library).
@@ -465,7 +447,7 @@
   function styleFor(a, scene) {
     if (["automotive", "electrical"].includes(a.id)) return [drawWorkshop, "concrete"];
     if (["library-room", "activities"].includes(a.id)) return [drawLibrary, "office"];
-    if (a.kind === "lab" && (scene.id === "floor2" || a.id.endsWith("2"))) return [drawLab, "pale"];
+    if (a.kind === "lab" && a.id.endsWith("2")) return [drawLab, "pale"];
     return ROOM_ART[a.kind];
   }
 
@@ -629,7 +611,11 @@
     const toX = [first.x - 4, ...spaces.slice(1).map((area) => area.x - 5), corridor.x + corridor.w + 4];
     const fromY = [0, photo.hall, photo.height];
     const toY = [first.y - 4, corridor.y - 5, corridor.y + corridor.h + 4];
-    const picture = photoBands(campusInteriorImage(building), photo, fromY, toY, [[fromX, toX], [fromX, toX]]);
+    let picture = photoBands(campusInteriorImage(building), photo, fromY, toY, [[fromX, toX], [fromX, toX]]);
+    const swap = photo.swap;
+    if (swap) {
+      picture += `<svg x="${toX[swap.col]}" y="${toY[0]}" width="${toX[swap.col + 1] - toX[swap.col]}" height="${toY[1] - toY[0]}" viewBox="${swap.source.join(" ")}" overflow="hidden" preserveAspectRatio="none"><image href="${swap.image}" width="${swap.width}" height="${swap.height}" /></svg>`;
+    }
     const base = rect(building.x, building.y, building.w, building.h, "#cad3d1");
     return `<svg class="floorplan" data-building-interior="${building.id}" width="${scene.width}" height="${scene.height}" viewBox="0 0 ${scene.width} ${scene.height}" aria-hidden="true">${base}${picture}</svg>`;
   }
@@ -649,5 +635,5 @@
     return `<svg class="floorplan" xmlns="http://www.w3.org/2000/svg" width="${s.width}" height="${s.height}" viewBox="0 0 ${s.width} ${s.height}" aria-hidden="true">${defs}${body}</svg>`;
   }
 
-  return { SCENES, DEFAULT, CAMPUS_VIEWS, get, areaAt, areaOf, isDecor, inArea, toSvg, campusRoof, campusPoint, campusSvg, scenePhotoSvg, campusInteriorImage, campusInteriorSvg };
+  return { SCENES, DEFAULT, RENAMED, CAMPUS_VIEWS, get, areaAt, areaOf, buildingOf, isDecor, inArea, toSvg, campusRoof, campusPoint, campusSvg, scenePhotoSvg, campusInteriorImage, campusInteriorSvg };
 });

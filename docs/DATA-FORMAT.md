@@ -15,7 +15,7 @@ Workspace หนึ่งงานคือ JSON แบบนี้ หน้า
 
 `missionAttemptId` มีเฉพาะ Workspace ที่เป็นภารกิจ
 
-`scene` คือฉาก (แผนผังห้อง) ที่ Workspace วางอยู่: `lab1` `floor2` `floor3` `office4` (ดู `frontend/js/scenes.js`) ไม่มี = `lab1`
+`scene` คือฉาก (แผนผังห้อง) ที่ Workspace วางอยู่: `lab1` `labs2` `labs3` `office4` `college` (ดู `frontend/js/scenes.js`) ไม่มี = `lab1` · งานเก่าที่เป็น `floor2` / `floor3` (ฉากที่มีห้อง Server ซึ่งเลิกใช้แล้ว) เปิดเป็น `labs2` / `labs3`
 ตำแหน่ง `x` `y` ของอุปกรณ์อยู่ในพิกัดของฉาก หลังบ้านใช้หาว่าอุปกรณ์อยู่ห้องไหน (ตรงกลางของรูปอุปกรณ์)
 
 ## อุปกรณ์ (`nodes[]`)

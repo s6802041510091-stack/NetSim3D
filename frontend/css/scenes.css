@@ -245,6 +245,10 @@
   pointer-events: none;
 }
 .room-highlight[hidden] { display: none; }
+/* The chosen room (its tab is pressed) stays outlined, more quietly than on hover. */
+.room-highlight.chosen { border-width: 3px; background: rgba(242, 193, 78, 0.08); }
+/* The plan always fits: nothing to scroll. */
+.canvas-view { overflow: hidden; }
 
 /* College map: devices are only shown inside a building (they belong to its rooms). */
 .canvas.campus-overview :is(.node, .note, svg.wires, svg.marker-layer, .packet-route, .packet-hop, .link-actions) { display: none !important; }
@@ -322,4 +326,4 @@
 }
 .campus-building-status.decor { opacity: 0.75; }
 .campus-building-status.decor::before { background: transparent; border: 1px dashed #c4d2d0; }
-.campus-entrances button:has(.campus-building-status.decor) { cursor: not-allowed; }
+

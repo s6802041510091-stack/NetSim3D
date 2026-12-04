@@ -9,7 +9,7 @@ const { open } = require('../src/db');
 const { createApp } = require('../src/app');
 
 test('scenes: every area inside the plan and none overlapping', () => {
-  assert.deepEqual(scenes.SCENES.map((s) => s.rooms), [1, 2, 2, 3, 3, 4, 11]);
+  assert.deepEqual(scenes.SCENES.map((s) => s.rooms), [1, 2, 3, 4, 11]);
   for (const s of scenes.SCENES) {
     const rooms = s.areas.filter((a) => a.kind !== 'corridor');
     assert.equal(rooms.length, s.rooms, `${s.id}: ${s.rooms} rooms`);
@@ -112,14 +112,17 @@ test('workspaces keep a known scene and drop an unknown one', async () => {
 
 test('decor rooms: server rooms, workshops and the library are part of the picture only', () => {
   const decor = (id) => scenes.get(id).areas.filter((a) => a.decor).map((a) => a.id);
-  assert.deepEqual(decor('floor2'), ['server']);
+  // The "+ ห้อง Server" scenes were removed: their saved work opens on the classrooms-only ones.
+  assert.equal(scenes.get('floor2').id, 'labs2');
+  assert.equal(scenes.get('floor3').id, 'labs3');
   assert.deepEqual(decor('office4'), [], 'the office has a meeting room instead of a server room');
   assert.deepEqual(decor('labs3'), []);
   const college = scenes.get('college');
-  assert.deepEqual(decor('college'), ['server', 'automotive', 'electrical', 'workshop-hall', 'library-room']);
+  assert.deepEqual(decor('college'), ['automotive', 'electrical', 'workshop-hall', 'library-room']);
+  assert.equal(college.areas.find((a) => a.id === 'admin-class').name, 'ห้องเรียน', 'the admin building has a classroom, no server room');
   assert.deepEqual(college.buildings.filter((b) => b.decor).map((b) => b.id), ['workshop']);
   assert.equal(college.areas.find((a) => a.id === 'activities').name, 'ห้องประชุม');
-  const server = college.areas.find((a) => a.id === 'server');
-  assert.equal(scenes.isDecor(college, { x: server.x + 20, y: server.y + 20, w: 110, h: 88 }), true);
+  const garage = college.areas.find((a) => a.id === 'automotive');
+  assert.equal(scenes.isDecor(college, { x: garage.x + 20, y: garage.y + 20, w: 110, h: 88 }), true);
   assert.equal(scenes.isDecor(college, { ...scenes.inArea('college', 'it-lab1', 40, 40), w: 110, h: 88 }), false);
 });

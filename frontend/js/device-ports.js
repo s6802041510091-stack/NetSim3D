@@ -14,6 +14,8 @@
     id: "lan" + (index + 1), label: "LAN " + (index + 1), kind: "lan", poe: index < poe,
   }));
   const router = [...lan(4), { id: "wan", label: "WAN", kind: "wan" }];
+  // Fiber-optic ports (SFP) for backbone cables between buildings.
+  const sfp = (count) => Array.from({ length: count }, (_, index) => ({ id: "sfp" + (index + 1), label: "SFP " + (index + 1) + " · ใยแก้ว", kind: "sfp" }));
   const models = [
     { id: "router-wifi", type: "router", name: "Wi-Fi Router", short: "Wi-Fi", wifi: "ap", ports: router },
     { id: "router-wired", type: "router", name: "Router มีสาย", short: "มีสาย", ports: router },
@@ -21,6 +23,8 @@
     { id: "switch-16", type: "switch", name: "Switch 16 พอร์ต", short: "16 พอร์ต", ports: lan(16) },
     { id: "switch-24", type: "switch", name: "Switch 24 พอร์ต", short: "24 พอร์ต", ports: lan(24) },
     { id: "switch-poe-8", type: "switch", name: "PoE Switch 8 พอร์ต", short: "8 พอร์ต PoE", ports: lan(8, 4) },
+    { id: "switch-8-sfp", type: "switch", name: "Switch 8 พอร์ต + SFP 2", short: "8 + SFP", ports: [...lan(8), ...sfp(2)] },
+    { id: "switch-24-sfp", type: "switch", name: "Switch 24 พอร์ต + SFP 2", short: "24 + SFP", ports: [...lan(24), ...sfp(2)] },
     { id: "pc", type: "pc", name: "Computer", ports: lan(1) },
     { id: "laptop", type: "laptop", name: "Notebook", wifi: "client", ports: lan(1) },
     { id: "server", type: "server", name: "Server", ports: lan(1) },
@@ -37,6 +41,9 @@
     // An older switch had no explicitly configured port count.
     return node?.type === "switch" ? byId.get("switch-24") : byType[node?.type]?.[0];
   }
+
+  // "fiber" (optical fiber, SFP ports) or "utp" (twisted pair, RJ-45 ports).
+  const mediaOf = (link) => (link?.media === "fiber" ? "fiber" : "utp");
 
   function allocate(nodes, links) {
     const devices = new Map(nodes.map((n) => [String(n.id), modelOf(n)]));
@@ -56,9 +63,14 @@
         results[index] = { error: "PORT_OCCUPIED" };
         return;
       }
+      const media = mediaOf(link);
+      if ((aPort.kind === "sfp") !== (media === "fiber") || (bPort.kind === "sfp") !== (media === "fiber")) {
+        results[index] = { error: "MEDIA_MISMATCH" };
+        return;
+      }
       usedA.set(aPort.id, { linkIndex: index, peer: b, peerPort: bPort.id });
       usedB.set(bPort.id, { linkIndex: index, peer: a, peerPort: aPort.id });
-      results[index] = { aPort: aPort.id, bPort: bPort.id, wan: aPort.kind === "wan" || bPort.kind === "wan" };
+      results[index] = { aPort: aPort.id, bPort: bPort.id, wan: aPort.kind === "wan" || bPort.kind === "wan", media };
     };
 
     const legacy = new Map();
@@ -74,5 +86,5 @@
     return { used, results };
   }
 
-  return { types, hosts, byType, modelOf, allocate };
+  return { types, hosts, byType, modelOf, allocate, mediaOf };
 });

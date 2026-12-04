@@ -5,6 +5,7 @@
 // DHCP server and DNS server for its segment.
 const ip = require('./ip');
 const ports = require('../../../frontend/js/device-ports');
+const scenes = require('../../../frontend/js/scenes.js');
 
 const HOST_TYPES = ports.hosts;
 const DEVICE_TYPES = Object.keys(ports.types);
@@ -46,6 +47,8 @@ function normalize(workspace) {
       password: typeof r.password === 'string' ? r.password.slice(0, 63) : DEFAULT_WIFI_PASSWORD,
       dhcpServer: type === 'router' ? r.dhcpServer !== false : false,
       dhcpStart: Number.isInteger(r.dhcpStart) && r.dhcpStart >= 2 && r.dhcpStart <= 250 ? r.dhcpStart : 100,
+      // The last host number the DHCP server hands out (the range is dhcpStart–dhcpEnd).
+      dhcpEnd: Number.isInteger(r.dhcpEnd) && r.dhcpEnd >= 2 && r.dhcpEnd <= 254 ? r.dhcpEnd : 254,
     });
   }
   const byId = new Map(nodes.map((n) => [n.id, n]));
@@ -63,7 +66,8 @@ function normalize(workspace) {
       if (linkKeys.has(key)) continue;
       linkKeys.add(key);
     }
-    links.push(explicit ? { a, b, kind, aPort: str(l.aPort, 20), bPort: str(l.bPort, 20) } : { a, b, kind });
+    const media = kind === 'cable' && l.media === 'fiber' ? { media: 'fiber' } : {};
+    links.push(explicit ? { a, b, kind, aPort: str(l.aPort, 20), bPort: str(l.bPort, 20), ...media } : { a, b, kind, ...media });
   }
   return { nodes, links, byId };
 }
@@ -153,13 +157,21 @@ function build(workspace) {
   const linkState = [];
 
   const { results: cablePorts } = ports.allocate(nodes, links);
+  // On the college scene: which building each device stands in (UTP reaches 100 m only).
+  const sc = scenes.get(workspace?.scene);
+  const placeOf = new Map((Array.isArray(workspace?.nodes) ? workspace.nodes : []).map((r) => [String(r?.id), r]));
+  const buildingOf = (id) => (sc.buildings ? scenes.buildingOf(sc, placeOf.get(id) || {}) : null);
   for (const [index, l] of links.entries()) {
     const cable = cablePorts[index];
     const names = byId.get(l.a).name + ' ↔ ' + byId.get(l.b).name;
     let problem = l.kind === 'wireless' ? checkWireless(l, byId) : null;
     if (cable?.error) {
-      const messages = { PORT_FULL: 'ไม่มีพอร์ต LAN ว่างสำหรับสายเดิม', PORT_INVALID: 'พอร์ตที่ระบุไม่มีในอุปกรณ์รุ่นนี้', PORT_OCCUPIED: 'พอร์ตนี้มีสายเส้นอื่นเสียบอยู่แล้ว' };
-      problem = issue(cable.error, 'error', [l.a, l.b], names + ' · ' + messages[cable.error], ['เปิดรายการพอร์ตของอุปกรณ์', 'ตรวจหมายเลขพอร์ตทั้งสองฝั่ง', 'ถอดสายเส้นนี้แล้วเลือกพอร์ตที่ว่าง']);
+      const messages = { PORT_FULL: 'ไม่มีพอร์ต LAN ว่างสำหรับสายเดิม', PORT_INVALID: 'พอร์ตที่ระบุไม่มีในอุปกรณ์รุ่นนี้', PORT_OCCUPIED: 'พอร์ตนี้มีสายเส้นอื่นเสียบอยู่แล้ว', MEDIA_MISMATCH: 'สายใยแก้วต้องเสียบพอร์ต SFP ส่วนสาย UTP ต้องเสียบพอร์ต RJ-45 (LAN/WAN)' };
+      problem = issue(cable.error, 'error', [l.a, l.b], names + ' · ' + messages[cable.error], cable.error === 'MEDIA_MISMATCH'
+        ? ['ชนิดสายไม่ตรงกับพอร์ต', 'ดูว่าสายเส้นนี้เป็น UTP หรือใยแก้ว และพอร์ตทั้งสองฝั่ง', 'ใช้สายใยแก้วกับพอร์ต SFP ของ Switch ทั้งสองฝั่ง หรือใช้สาย UTP กับพอร์ต LAN']
+        : ['เปิดรายการพอร์ตของอุปกรณ์', 'ตรวจหมายเลขพอร์ตทั้งสองฝั่ง', 'ถอดสายเส้นนี้แล้วเลือกพอร์ตที่ว่าง']);
+    } else if (l.kind === 'cable' && ports.mediaOf(l) === 'utp' && buildingOf(l.a) && buildingOf(l.b) && buildingOf(l.a) !== buildingOf(l.b)) {
+      problem = issue('UTP_TOO_LONG', 'error', [l.a, l.b], names + ' · สาย UTP ข้ามอาคารยาวเกิน 100 เมตร สัญญาณขาดหาย', ['สายระหว่างอาคารยาวเกินกว่าที่สาย UTP ส่งได้', 'ดูสายที่เดินจากอาคารหนึ่งไปอีกอาคาร', 'ระหว่างอาคารให้ใช้สายใยแก้วนำแสงเสียบพอร์ต SFP ของ Switch ทั้งสองอาคาร']);
     } else if (cable?.wan) {
       problem = issue('WAN_ISOLATED', 'warning', [l.a, l.b], names + ' · เสียบพอร์ต WAN ซึ่งแยกจากวง LAN', ['WAN ไม่อยู่ในวง LAN', 'สายนี้ไม่ส่ง DHCP หรือ Ping เข้าสู่ LAN', 'เลือกพอร์ต LAN สำหรับต่ออุปกรณ์ในวงภายใน']);
     }
@@ -232,11 +244,12 @@ function build(workspace) {
     const sc = config.get(server.id);
     const network = ip.networkOf(sc.ip, sc.mask), broadcast = ip.broadcastOf(sc.ip, sc.mask);
     let cursor = leaseCursor.get(server.id) ?? network + server.dhcpStart;
-    while (cursor < broadcast && usedIps.has(ip.formatIp(cursor))) cursor++;
-    if (cursor >= broadcast) {
+    const last = Math.min(broadcast - 1, network + Math.max(server.dhcpStart, server.dhcpEnd));
+    while (cursor <= last && usedIps.has(ip.formatIp(cursor))) cursor++;
+    if (cursor > last) {
       config.set(n.id, { ip: '', mask: sc.mask, gateway: '', dns: '', source: 'none', valid: false });
       issues.push(issue('DHCP_POOL_FULL', 'error', [n.id, server.id], `IP ใน DHCP ของ ${server.name} หมดแล้ว`, [
-        'ตัวแจก IP แจกหมดแล้ว', `ตรวจ DHCP ของ ${server.name}`, 'ลดค่าเริ่มต้นของช่วงแจก IP หรือใช้ Subnet ที่ใหญ่ขึ้น',
+        'ตัวแจก IP แจกหมดแล้ว', `ตรวจช่วงแจก IP ใน DHCP ของ ${server.name}`, 'ขยายช่วงแจก IP (เริ่มแจก–แจกถึง) ให้พอกับจำนวนเครื่อง',
       ]));
       continue;
     }

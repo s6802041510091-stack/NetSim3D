@@ -161,7 +161,8 @@ async function createApp(db, options = {}) {
     const keep = { nodes: d.nodes, links: Array.isArray(d.links) ? d.links : [], notes: Array.isArray(d.notes) ? d.notes : [], strokes: Array.isArray(d.strokes) ? d.strokes : [] };
     if (d.missionAttemptId) keep.missionAttemptId = Number(d.missionAttemptId) || null;
     // The floor plan: only names the scenes file knows.
-    if (typeof d.scene === 'string' && scenes.get(d.scene).id === d.scene) keep.scene = d.scene;
+    // A removed scene's work opens on the scene that replaced it (scenes.js RENAMED).
+    if (typeof d.scene === 'string' && (scenes.get(d.scene).id === d.scene || scenes.RENAMED[d.scene])) keep.scene = scenes.get(d.scene).id;
     const json = JSON.stringify(keep);
     if (json.length > 1_000_000) fail(413, 'Workspace ใหญ่เกินไป');
     return json;

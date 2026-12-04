@@ -275,7 +275,7 @@ test('teacher missions: create, try, publish, play', () => withServer(async (cli
   const t = client();
   await t('POST', '/api/auth/teacher', { password: 'pw-teacher' });
   const editor = (await t('GET', '/api/teacher/missions')).body;
-  assert.ok(editor.kinds.some((k) => k.kind === 'ping') && editor.faults.length >= 5 && editor.scenes.length === 7);
+  assert.ok(editor.kinds.some((k) => k.kind === 'ping') && editor.faults.length >= 5 && editor.scenes.length === 5);
   assert.equal(editor.builtIn.length, 4);
   const mission = {
     title: 'ห้องประชุมใหม่', story: 'ต่อ Computer 2 เครื่อง', scene: 'lab1', passMark: 60,
@@ -481,11 +481,11 @@ test('answer key: a teacher-built network becomes steps and criteria that it pas
   // Mission 3's room 1 as the start, the teacher's finished second room as the answer.
   const start = missions.byId('router-setup').template;
   const answer = SOLUTIONS['router-setup']();
-  const key = answerKey.fromAnswer({ scene: 'floor3', places: ['lab2'], start, answer });
+  const key = answerKey.fromAnswer({ scene: 'labs2', places: ['lab2'], start, answer });
   assert.ok(key.steps.length >= 3 && key.steps.every((s) => s.text && s.points === null));
   const kinds = key.rules.map((r) => r.kind);
   for (const kind of ['count', 'inPlaces', 'roomLink', 'ipMode', 'ping', 'keep']) assert.ok(kinds.includes(kind), kind);
-  const mission = missions.withPoints({ scene: 'floor3', template: start, steps: key.steps, rules: key.rules });
+  const mission = missions.withPoints({ scene: 'labs2', template: start, steps: key.steps, rules: key.rules });
   const solved = missions.runChecks(mission, answer);
   assert.equal(solved.earned, 100, 'the answer itself scores 100');
   assert.equal(missions.runChecks(mission, start).passed, false, 'the start does not pass');

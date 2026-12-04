@@ -274,12 +274,6 @@ function drawScene(w) {
     return `<button type="button" data-building="${b.id}" style="left:${roof.x}px;top:${roof.y}px;width:${roof.w}px;height:${roof.h}px;--building-width:${b.w}" title="เปิดแปลนห้อง${esc(b.name)}"><span class="campus-building-label">${esc(b.name)}<span class="campus-building-status" data-building-status="${b.id}"></span></span></button>`;
   }).join("") : "";
   const changeCampusView = (id, buildingId = "") => {
-    if (buildingId) {
-      w.campusZoom = w.zoom;
-      w.zoom = 1;
-    } else if (w.buildingId) {
-      w.zoom = w.campusZoom ?? 1;
-    }
     w.campusView = id;
     w.buildingId = buildingId;
     w.el.querySelectorAll(".packet-route,.packet-hop").forEach((el) => el.remove());
@@ -349,7 +343,11 @@ function drawScene(w) {
     const preload = () => loadCampusPicture(w, image);
     button.addEventListener("pointerenter", preload, { once: true });
     button.addEventListener("focus", preload, { once: true });
-    button.onclick = () => (building.decor ? toast(`${building.name}เป็นฉากประกอบ ใช้วางเครือข่ายไม่ได้`) : openCampusPicture(button, image, w.campusView || "top", building.id));
+    // A decor building opens too, to look around; its rooms take no devices.
+    button.onclick = () => {
+      if (building.decor) toast(`${building.name}เป็นฉากประกอบ เข้าไปดูได้ แต่วางอุปกรณ์ไม่ได้`);
+      openCampusPicture(button, image, w.campusView || "top", building.id);
+    };
   });
   const scene = w.el.querySelector(".canvas-scene");
   scene.style.width = sc.width + "px";
@@ -403,12 +401,14 @@ function updateBackbone(w) {
   const sc = sceneOf(w), photo = campusPhoto(w, sc);
   if (!layer || !photo) return;
   const pairs = new Map();
+  const fiber = new Set();
   for (const l of w.links) {
     if (l.kind === "wireless") continue;
     const a = buildingOf(sc, w.nodes.find((n) => n.id === l.a) || {}), b = buildingOf(sc, w.nodes.find((n) => n.id === l.b) || {});
     if (!a || !b || a === b) continue;
     const key = [a.id, b.id].sort().join("|");
     pairs.set(key, (pairs.get(key) || 0) + 1);
+    if (l.media === "fiber") fiber.add(key);
   }
   const mid = (id) => {
     const r = Scenes.campusRoof(sc, photo, id);
@@ -417,7 +417,7 @@ function updateBackbone(w) {
   layer.innerHTML = [...pairs].map(([key, count]) => {
     const [a, b] = key.split("|").map(mid);
     const label = count > 1 ? `<g transform="translate(${(a.x + b.x) / 2} ${(a.y + b.y) / 2})"><g class="backbone-tag"><rect x="-34" y="-13" width="68" height="26" rx="13" class="backbone-badge"/><text text-anchor="middle" dy="5">สาย ${count} เส้น</text></g></g>` : "";
-    return `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" class="backbone-casing"/><line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" class="backbone-line"/>${label}`;
+    return `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" class="backbone-casing"/><line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" class="backbone-line${fiber.has(key) ? " fiber" : ""}"/>${label}`;
   }).join("");
 }
 // While a cable waits for its other end on the college scene, say where it starts
@@ -481,13 +481,19 @@ function renderRoomTabs(w, sc, building, photo) {
       Object.assign(mark.style, { left: area.x + "px", top: area.y + "px", width: area.w + "px", height: area.h + "px" });
       mark.hidden = false;
     };
-    const hide = () => (mark.hidden = true);
+    const hide = () => outlineRoom(w);
     tab.addEventListener("pointerenter", show);
     tab.addEventListener("focus", show);
     tab.addEventListener("pointerleave", hide);
     tab.addEventListener("blur", hide);
     tab.onclick = () => focusRoom(w, areas.length > 1 ? area : null);
   });
+  outlineRoom(w);
+}
+// The chosen room stays outlined on the plan (none for "ทั้งหมด").
+function outlineRoom(w) {
+  const mark = w.el.querySelector(".room-highlight");
+  if (mark) mark.hidden = true;
 }
 // The rooms of the mission on this Workspace (a student's mission or the teacher's
 // draft), or null when there is none: then every room gets a tab.
@@ -511,49 +517,44 @@ function refreshRoomTabs(w) {
   renderRoomTabs(w, sc, sc.buildings?.find((b) => b.id === w.buildingId), campusPhoto(w, sc));
   if (w.el.querySelector(".room-tabs").offsetHeight !== before) applyView(w);
 }
-// Zoom so a room fills the canvas and scroll it to the middle (null: the whole plan).
+// Choose a room: the view shows only that room, fitted to the window (null: the whole plan).
 function focusRoom(w, area) {
-  const view = w.el.querySelector(".canvas-view"),
-    sc = sceneOf(w),
-    building = sc.buildings?.find((b) => b.id === w.buildingId),
-    frame = building || { x: 0, y: 0, w: sc.width, h: sc.height };
   w.roomFocus = area?.id || null;
-  if (!area) {
-    w.zoom = 1;
-    applyView(w);
-    view.scrollTo(0, 0);
-  } else {
-    const fitFrame = Math.min(view.clientWidth / frame.w, view.clientHeight / frame.h),
-      fitRoom = Math.min(view.clientWidth / (area.w + 40), view.clientHeight / (area.h + 40));
-    w.zoom = Math.min(4, Math.max(1, fitRoom / fitFrame));
-    applyView(w);
-    view.scrollTo({
-      left: (area.x - frame.x + area.w / 2) * w.scale - view.clientWidth / 2,
-      top: (area.y - frame.y + area.h / 2) * w.scale - view.clientHeight / 2,
-    });
-  }
+  outlineRoom(w);
+  applyView(w);
   w.el.querySelectorAll("[data-room-tab]").forEach((t) => t.setAttribute("aria-pressed", String((t.dataset.roomTab || null) === w.roomFocus)));
   const menu = w.el.querySelector(".room-more");
   if (menu) menu.value = [...menu.options].some((o) => o.value === w.roomFocus) ? w.roomFocus : "";
 }
-// Fit the whole floor plan in the canvas, times the Workspace's own zoom.
+// What the canvas shows: the chosen room (a little margin around it), else the
+// building, else the whole plan. It always fits the window, whatever its size.
+function viewFrame(w) {
+  const sc = sceneOf(w),
+    building = sc.buildings?.find((b) => b.id === w.buildingId),
+    outer = building || { x: 0, y: 0, w: sc.width, h: sc.height },
+    room = w.roomFocus && sc.areas.find((a) => a.id === w.roomFocus),
+    m = 14;
+  if (!room) return { ...outer, clip: !!building };
+  const x = Math.max(outer.x, room.x - m), y = Math.max(outer.y, room.y - m);
+  return { x, y, w: Math.min(outer.x + outer.w, room.x + room.w + m) - x, h: Math.min(outer.y + outer.h, room.y + room.h + m) - y, clip: true };
+}
+// Fit the frame in the canvas: the scene never zooms freely, in every scene and mission.
 function applyView(w) {
   // The tab bar's height (it grows with the text size) is where the plan starts.
   const tabs = w.el.querySelector(".room-tabs");
   if (tabs) w.el.querySelector(".canvas").style.setProperty("--room-tabs-h", (tabs.offsetHeight || 0) + "px");
   const view = w.el.querySelector(".canvas-view");
   if (!view || !view.clientWidth) return;
-  const sc = sceneOf(w),
-    building = sc.buildings?.find((b) => b.id === w.buildingId),
-    frame = building || sc,
-    fit = Math.min(view.clientWidth / (frame.w || sc.width), view.clientHeight / (frame.h || sc.height));
-  w.scale = Math.max(0.1, fit * (w.zoom || 1));
+  const frame = viewFrame(w),
+    fit = Math.min(view.clientWidth / frame.w, view.clientHeight / frame.h);
+  w.zoom = 1;
+  w.scale = Math.max(0.1, fit);
   const sizer = w.el.querySelector(".canvas-sizer");
-  sizer.style.width = (frame.w || sc.width) * w.scale + "px";
-  sizer.style.height = (frame.h || sc.height) * w.scale + "px";
-  sizer.classList.toggle("building-frame", !!building);
+  sizer.style.width = frame.w * w.scale + "px";
+  sizer.style.height = frame.h * w.scale + "px";
+  sizer.classList.toggle("building-frame", frame.clip);
   const layer = w.el.querySelector(".canvas-scene");
-  layer.style.transform = `scale(${w.scale}) translate(${-(building?.x || 0)}px, ${-(building?.y || 0)}px)`;
+  layer.style.transform = `scale(${w.scale}) translate(${-frame.x}px, ${-frame.y}px)`;
 
   layer.style.setProperty("--entrance-scale", 1 / w.scale);
   layer.style.setProperty("--scene-scale", w.scale);
@@ -585,10 +586,9 @@ function placeItem(w, el, n, width = n.w, height = n.h) {
   el.style.top = p.y - height / 2 + "px";
 }
 function clampToScene(w, n, width = n.w, height = n.h) {
-  const sc = sceneOf(w);
-  const b = sc.buildings?.find((building) => building.id === w.buildingId);
-  n.x = Math.max(b?.x || 0, Math.min((b ? b.x + b.w : sc.width) - width, n.x));
-  n.y = Math.max(b?.y || 0, Math.min((b ? b.y + b.h : sc.height) - height, n.y));
+  const f = viewFrame(w);
+  n.x = Math.max(f.x, Math.min(f.x + f.w - width, n.x));
+  n.y = Math.max(f.y, Math.min(f.y + f.h - height, n.y));
 }
 // Where a new device goes: the middle of what the canvas shows now.
 function visibleSpot(w) {
@@ -601,6 +601,7 @@ function setScene(w, id) {
   if (!window.Scenes || w.missionId || id === w.scene) return;
   snapshot(w);
   w.buildingId = null;
+  w.roomFocus = null; // the new scene opens on its whole plan
   w.scene = Scenes.get(id).id;
   w.nodes.forEach((n) => clampToScene(w, n));
   w.notes.forEach((n) => clampToScene(w, n, 130, 105));
@@ -855,7 +856,7 @@ function drawLinks(w) {
       const p = canvasCenter(w, a),
         q = canvasCenter(w, b),
         m = (p.x + q.x) / 2;
-      return `<path data-link-index="${i}" class="wire${l.kind === "wireless" ? " wireless" : results[i]?.wan ? " wan" : results[i]?.error ? " invalid" : ""}${w.selectedLink === i ? " selected" : ""}" d="M${p.x} ${p.y} C${m} ${p.y},${m} ${q.y},${q.x} ${q.y}"/>`;
+      return `<path data-link-index="${i}" class="wire${l.kind === "wireless" ? " wireless" : results[i]?.wan ? " wan" : results[i]?.error ? " invalid" : ""}${l.media === "fiber" ? " fiber" : ""}${w.selectedLink === i ? " selected" : ""}" d="M${p.x} ${p.y} C${m} ${p.y},${m} ${q.y},${q.x} ${q.y}"/>`;
     })
     .join("");
   const wiredSource = w.wire && w.nodes.find((n) => n.id === w.wire.from);
@@ -922,12 +923,14 @@ function chooseDevicePort(w, node) {
 
 function showCablePorts(w, source, target, sourcePort) {
   const { used } = DevicePorts.allocate(w.nodes, w.links);
+  const hasSfp = (node) => DevicePorts.modelOf(node).ports.some((p) => p.kind === "sfp");
+  let media = w.cableFrom?.media || (hasSfp(source) && (!target || hasSfp(target)) ? "fiber" : "utp");
   const portSelect = (node, name, current) => {
     const occupied = used.get(String(node.id));
     return `<label>${name} · ${esc(node.name)}
       <select name="${name === "ต้นทาง" ? "source" : "target"}" required>
         <option value="">เลือกพอร์ต</option>
-        ${DevicePorts.modelOf(node).ports.map((p) => {
+        ${DevicePorts.modelOf(node).ports.filter((p) => (p.kind === "sfp") === (media === "fiber")).map((p) => {
           const busy = occupied?.get(p.id);
           const peer = busy && w.nodes.find((n) => n.id === busy.peer);
           const status = busy ? " · ใช้แล้ว" + (peer ? " (" + peer.name + ")" : "") : " · ว่าง";
@@ -935,34 +938,39 @@ function showCablePorts(w, source, target, sourcePort) {
         }).join("")}
       </select></label>`;
   };
+  const mediaPick = `<fieldset class="cable-media"><legend>ชนิดสาย</legend><label><input type="radio" name="media" value="utp" ${media === "utp" ? "checked" : ""}> สาย UTP (RJ-45) · ไม่เกิน 100 ม.</label><label><input type="radio" name="media" value="fiber" ${media === "fiber" ? "checked" : ""}> สายใยแก้วนำแสง (SFP) · ใช้ระหว่างอาคาร</label></fieldset>`;
   showDialog(target ? "เลือกพอร์ตทั้งสองฝั่ง" : "เลือกพอร์ตต้นทาง", `<form class="cable-form">
-    ${portSelect(source, "ต้นทาง", sourcePort)}${target ? portSelect(target, "ปลายทาง") : ""}
-    <p class="hint-line">LAN ใช้ต่อเครือข่ายภายใน พอร์ต WAN แยกจาก LAN ส่วน Wi-Fi ใช้เครื่องมือเชื่อม Wi-Fi</p>
+    ${mediaPick}<div data-port-picks>${portSelect(source, "ต้นทาง", sourcePort)}${target ? portSelect(target, "ปลายทาง") : ""}</div>
+    <p class="hint-line">สาย UTP เสียบพอร์ต LAN (พอร์ต WAN แยกจาก LAN) ส่วนสายใยแก้วเสียบพอร์ต SFP ของ Switch ทั้งสองฝั่ง · Wi-Fi ใช้เครื่องมือเชื่อม Wi-Fi</p>
     <div class="dialog-actions"><button type="button" data-cable-cancel>ยกเลิก</button><button type="submit" class="primary-btn">${target ? "เสียบสาย" : "เลือกปลายทาง"}</button></div>
     </form>`, { noClose: true });
   const dialog = document.querySelector("#dialog");
   const form = dialog.querySelector(".cable-form");
   form.querySelector("[data-cable-cancel]").onclick = () => dialog.close();
+  form.querySelectorAll("[name=media]").forEach((r) => (r.onchange = () => {
+    media = r.value;
+    form.querySelector("[data-port-picks]").innerHTML = portSelect(source, "ต้นทาง") + (target ? portSelect(target, "ปลายทาง") : "");
+  }));
   form.onsubmit = (event) => {
     event.preventDefault();
     const aPort = form.elements.source.value;
     if (!target) {
       toolCommand(w, "wire");
-      w.cableFrom = { id: source.id, port: aPort };
+      w.cableFrom = { id: source.id, port: aPort, media };
       dialog.close();
       toast("เลือกอุปกรณ์ปลายทาง");
       cableTip(w);
       return;
     }
-    const link = { a: source.id, aPort, b: target.id, bPort: form.elements.target.value, kind: "cable" };
+    const link = { a: source.id, aPort, b: target.id, bPort: form.elements.target.value, kind: "cable", ...(media === "fiber" ? { media } : {}) };
     const assigned = DevicePorts.allocate(w.nodes, [...w.links, link]).results.at(-1);
-    if (!assigned || assigned.error) return toast("พอร์ตไม่ว่างหรือไม่ถูกต้อง");
+    if (!assigned || assigned.error) return toast(assigned?.error === "MEDIA_MISMATCH" ? "สายใยแก้วต้องเสียบพอร์ต SFP ทั้งสองฝั่ง" : "พอร์ตไม่ว่างหรือไม่ถูกต้อง");
     snapshot(w);
     w.links.push(link);
     toolCommand(w, "select");
     dialog.close();
     render(w);
-    toast(assigned.wan ? "เสียบสายที่ WAN แล้ว · แยกจากวง LAN" : "เสียบสาย LAN แล้ว");
+    toast(media === "fiber" ? "เสียบสายใยแก้วนำแสงแล้ว" : assigned.wan ? "เสียบสายที่ WAN แล้ว · แยกจากวง LAN" : "เสียบสาย LAN แล้ว");
   };
 }
 
@@ -1362,12 +1370,12 @@ function handleWifiClick(w, n) {
 function showRouterSettings(w, router, initial = "LAN", devices = []) {
   const sections = {
     LAN: [["IP Address", "ip", router.ip || ""], ["Subnet Mask", "mask", router.mask ?? "255.255.255.0"]],
-    DHCP: [["เปิด DHCP Server", "dhcpServer", router.dhcpServer !== false, "checkbox"], ["เริ่มแจก IP ที่เลขท้าย", "dhcpStart", router.dhcpStart || 100, "number"]],
+    DHCP: [["เปิด DHCP Server", "dhcpServer", router.dhcpServer !== false, "checkbox"], ["เริ่มแจก IP ที่เลขท้าย", "dhcpStart", router.dhcpStart || 100, "number"], ["แจก IP ถึงเลขท้าย", "dhcpEnd", router.dhcpEnd || 254, "number"]],
     Wireless: [["เปิด Wi-Fi", "wifi", !!router.wifi, "checkbox"], ["ชื่อเครือข่าย (SSID)", "ssid", router.ssid || ""], ["รหัสผ่าน Wi-Fi", "password", router.password ?? "classroom123", "password"]],
   };
   const field = ([label, name, value, type = "text"]) => "<label>" + label + " <input name=" + name + " type=" + type +
     (type === "checkbox" ? (value ? " checked" : "") : " value=\"" + esc(value) + "\"") +
-    (type === "number" ? " min=2 max=250" : "") + "></label>";
+    (type === "number" ? (name === "dhcpEnd" ? " min=2 max=254" : " min=2 max=250") : "") + "></label>";
   if (!DevicePorts.modelOf(router).wifi) delete sections.Wireless;
   const tabs = Object.keys(sections);
   const options = devices.filter((n) => n !== router).map((n) => "<option value=\"" + esc(n.id) + "\">" + esc(n.name) + "</option>").join("");
@@ -1399,7 +1407,7 @@ function showRouterSettings(w, router, initial = "LAN", devices = []) {
     const f = form.elements;
     snapshot(w);
     Object.assign(router, { ip: f.ip.value.trim(), mask: f.mask.value.trim(),
-      dhcpServer: f.dhcpServer.checked, dhcpStart: Number(f.dhcpStart.value) || 100 });
+      dhcpServer: f.dhcpServer.checked, dhcpStart: Number(f.dhcpStart.value) || 100, dhcpEnd: Math.max(Number(f.dhcpStart.value) || 100, Number(f.dhcpEnd.value) || 254) });
     if (f.wifi) Object.assign(router, { wifi: f.wifi.checked, ssid: f.ssid.value.trim(), password: f.password.value });
     render(w);
     close();
@@ -1777,10 +1785,10 @@ function command(cmd) {
   if (cmd === "preferences") window.NetWallpapers ? showAppearance() : showWifiPanel(active);
   window.CAI?.command(cmd);
 }
-function setZoom(w, d) {
-  w.zoom = Math.max(0.5, Math.min(3, w.zoom + d * 2));
+// The scene always fits its window (no zoom); kept for old menu commands.
+function setZoom(w) {
   applyView(w);
-  toast(`มุมมอง ${Math.round(w.zoom * 100)}%`);
+  toast("ฉากแสดงเต็มหน้าต่างเสมอ ขยายหน้าต่างเพื่อให้ฉากใหญ่ขึ้น");
 }
 function tileWindows() {
   const vis = windows.filter((w) => !w.el.classList.contains("minimized")),
