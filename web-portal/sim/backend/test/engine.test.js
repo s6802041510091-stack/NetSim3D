@@ -64,7 +64,7 @@ test('old saved workspaces (no mask / password fields) still work', () => {
 });
 
 test('each model exposes its own ports and reserves each physical socket once', () => {
-  const counts = { 'router-wifi': 5, 'router-wired': 5, 'switch-8': 8, 'switch-16': 16, 'switch-24': 24, 'switch-poe-8': 8, pc: 1, laptop: 1, server: 1, access: 1, 'printer-wired': 1, 'printer-wifi': 1 };
+  const counts = { 'router-wifi': 5, 'router-wired': 5, 'switch-8': 8, 'switch-16': 16, 'switch-24': 24, 'switch-poe-8': 8, 'switch-8-sfp': 10, 'switch-24-sfp': 26, pc: 1, laptop: 1, server: 1, access: 1, 'printer-wired': 1, 'printer-wifi': 1 };
   for (const model of Object.values(ports.byType).flat()) {
     assert.equal(model.ports.length, counts[model.id], model.id);
     assert.equal(new Set(model.ports.map((p) => p.id)).size, model.ports.length);
@@ -229,4 +229,43 @@ test('garbage input never throws', () => {
     assert.doesNotThrow(() => engine.ping(ws, 'a', 'b'));
     assert.doesNotThrow(() => engine.exec(ws, 'a', 'ping 1.2.3.4'));
   }
+});
+
+test('fiber cables use SFP ports; UTP between buildings is too long', () => {
+  const scenes = require('../../frontend/js/scenes.js');
+  const at = (room, dx, dy) => scenes.inArea('college', room, dx, dy);
+  const dev = (id, type, room, dx, extra = {}) => ({ id, type, name: id, ...at(room, dx, 40), w: 110, h: 88, ...extra });
+  const ws = (link) => ({
+    scene: 'college',
+    nodes: [
+      dev('r1', 'router', 'it-lab1', 40, { ip: '192.168.1.1' }),
+      dev('core', 'switch', 'it-lab1', 200, { model: 'switch-24-sfp' }),
+      dev('sa', 'switch', 'academic-office', 40, { model: 'switch-8-sfp' }),
+      dev('pa', 'pc', 'academic-office', 220, { dhcp: true, ip: '' }),
+    ],
+    links: [{ a: 'r1', b: 'core', kind: 'cable' }, link, { a: 'sa', b: 'pa', kind: 'cable' }],
+  });
+  const codes = (w) => engine.analyze(w).issues.map((i) => i.code);
+  // UTP from one building to the other: too long.
+  assert.ok(codes(ws({ a: 'core', b: 'sa', kind: 'cable' })).includes('UTP_TOO_LONG'));
+  // Fiber into SFP ports on both switches: works, and the PC gets an address from the Router.
+  const fiber = ws({ a: 'core', aPort: 'sfp1', b: 'sa', bPort: 'sfp1', kind: 'cable', media: 'fiber' });
+  assert.deepEqual(codes(fiber).filter((c) => c !== 'NO_DNS'), []);
+  assert.equal(engine.ping(fiber, 'pa', 'r1').ok, true);
+  // Fiber into an RJ-45 port does not fit.
+  assert.ok(codes(ws({ a: 'core', aPort: 'lan5', b: 'sa', bPort: 'sfp1', kind: 'cable', media: 'fiber' })).includes('MEDIA_MISMATCH'));
+});
+
+test('DHCP hands out addresses only inside its range', () => {
+  const ws = {
+    nodes: [
+      { id: 'r1', type: 'router', name: 'Router', ip: '192.168.1.1', dhcpStart: 100, dhcpEnd: 101 },
+      { id: 's1', type: 'switch', name: 'Switch' },
+      ...['a', 'b', 'c'].map((id) => ({ id, type: 'pc', name: 'PC-' + id, dhcp: true })),
+    ],
+    links: [{ a: 'r1', b: 's1', kind: 'cable' }, ...['a', 'b', 'c'].map((id) => ({ a: 's1', b: id, kind: 'cable' }))],
+  };
+  const result = engine.analyze(ws);
+  assert.deepEqual(result.devices.filter((d) => ['a', 'b'].includes(d.id)).map((d) => d.ip), ['192.168.1.100', '192.168.1.101']);
+  assert.ok(result.issues.some((i) => i.code === 'DHCP_POOL_FULL' && i.deviceIds.includes('c')), 'the third PC finds the range used up');
 });

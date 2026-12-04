@@ -39,7 +39,7 @@ const poolOf = (c, n) => {
   if (!r) return null;
   const rc = cfg(c, r);
   const net = ipv4.networkOf(rc.ip, rc.mask);
-  return [net + r.dhcpStart, ipv4.broadcastOf(rc.ip, rc.mask) - 1];
+  return [net + r.dhcpStart, Math.min(ipv4.broadcastOf(rc.ip, rc.mask) - 1, net + Math.max(r.dhcpStart, r.dhcpEnd))];
 };
 const inRoom = (scene, room) => (room ? ` ใน${roomName(scene, room)}` : '');
 const roomOnly = (scene, room) => roomName(scene, room);
@@ -158,10 +158,10 @@ const KINDS = {
     test: (c, p) => pick(c, 'router').some((n) => n.ip === p.ip && n.mask === (p.mask || '255.255.255.0')),
   },
   routerDhcp: {
-    title: 'Router เปิด DHCP (และเริ่มแจกที่เลขที่กำหนด)',
-    params: [{ key: 'start', label: 'เริ่มแจกที่เลข (เว้นได้)', input: 'number' }],
-    label: (p) => `Router เปิด DHCP Server${p.start ? ` แจก IP ตั้งแต่ .${p.start}` : ''}`,
-    test: (c, p) => pick(c, 'router').some((n) => n.dhcpServer && (!p.start || n.dhcpStart === Number(p.start))),
+    title: 'Router เปิด DHCP (และช่วงแจก IP ที่กำหนด)',
+    params: [{ key: 'start', label: 'เริ่มแจกที่เลข (เว้นได้)', input: 'number' }, { key: 'end', label: 'แจกถึงเลข (เว้นได้)', input: 'number' }],
+    label: (p) => `Router เปิด DHCP Server${p.start ? ` แจก IP ตั้งแต่ .${p.start}` : ''}${p.end ? ` ถึง .${p.end}` : ''}`,
+    test: (c, p) => pick(c, 'router').some((n) => n.dhcpServer && (!p.start || n.dhcpStart === Number(p.start)) && (!p.end || n.dhcpEnd === Number(p.end))),
   },
   dns: {
     title: 'ตั้ง DNS Server ให้เครื่อง',

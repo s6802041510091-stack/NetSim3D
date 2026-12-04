@@ -158,6 +158,7 @@
     w.el.querySelector(".window-title").textContent = w.name;
     if (w.scene === d.scene) return;
     w.buildingId = null;
+    w.roomFocus = null;
     w.scene = d.scene;
     w.nodes.forEach((n) => clampToScene(w, n));
     drawScene(w);
